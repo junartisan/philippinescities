@@ -1,3 +1,5 @@
+import re
+
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -28,9 +30,22 @@ def list_cities(
     return db.scalars(stmt).all()
 
 
+def _slug_key(value: str) -> str:
+    return re.sub(r"[^a-z0-9]", "", value.lower())
+
+
 @router.get("/slug/{slug}", response_model=CityOut)
 def get_city_by_slug(slug: str, db: Session = Depends(get_db)):
     city = db.scalar(select(City).where(City.slug == slug))
+    if city is None:
+        key = _slug_key(slug)
+        matches = [
+            item
+            for item in db.scalars(select(City)).all()
+            if _slug_key(item.name) == key
+        ]
+        if len(matches) == 1:
+            city = matches[0]
     if city is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="City not found")
     return city

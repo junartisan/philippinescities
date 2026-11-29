@@ -3,6 +3,7 @@ import hashlib
 import hmac
 import io
 import json
+import re
 import time
 from datetime import timedelta
 
@@ -53,6 +54,11 @@ def test_slug_lookup_endpoints(client):
 
         missing = client.get(f"/api/{path}/slug/does-not-exist")
         assert missing.status_code == 404
+
+    city_alias = re.sub(r"[^a-z0-9]", "", city["name"].lower())
+    aliased = client.get(f"/api/cities/slug/{city_alias}")
+    assert aliased.status_code == 200, aliased.text
+    assert aliased.json()["id"] == city["id"]
 
 
 def test_category_hierarchy(client):
