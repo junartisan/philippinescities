@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense, type ReactNode } from "react";
 import { DynamicMarker } from "@/components/dynamic-marker";
 import { StructuredData } from "@/components/structured-data";
+import { primaryBusinessPhoto } from "@/lib/photos";
 import { absoluteUrl, buildMetadata, excerpt, fetchSeoData } from "@/lib/seo";
 import type { Business } from "@/lib/types";
 
@@ -52,7 +53,7 @@ export async function generateMetadata({ params }: MetadataProps): Promise<Metad
       excerpt(business.description, 160) ||
       `${business.name} is listed in ${location}. Find contact details, reviews, and local business information on Philippines Cities.`,
     path,
-    image: business.logo_url,
+    image: primaryBusinessPhoto(business.photos)?.url ?? business.logo_url,
     tags: [business.category.name, business.city.name, "business directory"],
   });
 }
@@ -68,7 +69,7 @@ async function BusinessStructuredData({ params }: MetadataProps) {
     "@type": "LocalBusiness",
     name: business.name,
     url: absoluteUrl(path),
-    image: business.logo_url || undefined,
+    image: primaryBusinessPhoto(business.photos)?.url ?? business.logo_url ?? undefined,
     description: business.description || undefined,
     telephone: business.phone || undefined,
     email: business.email || undefined,

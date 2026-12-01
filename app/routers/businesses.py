@@ -1,9 +1,11 @@
 import hashlib
 import secrets
 from datetime import timedelta
+from pathlib import Path
+from uuid import uuid4
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
-from sqlalchemy import case, or_, select
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Response, UploadFile, status
+from sqlalchemy import case, func, or_, select
 from sqlalchemy.orm import Session, joinedload
 
 from app.config import settings
@@ -13,6 +15,7 @@ from app.email import send_business_invitation_email
 from app.models import (
     Business,
     BusinessInvitation,
+    BusinessPhoto,
     BusinessInvitationStatus,
     BusinessStatus,
     BusinessTeamMember,
@@ -41,16 +44,20 @@ from app.schemas import (
     BusinessInvitationOut,
     BusinessList,
     BusinessOut,
+    BusinessPhotoOut,
+    BusinessPhotoUpdate,
     BusinessTeamMemberOut,
     BusinessUpdate,
     BusinessVerificationOut,
     BusinessVerificationSubmit,
 )
+from app.routers.uploads import ALLOWED_IMAGE_TYPES, _detect_image_extension
 from app.utils import unique_slug, validate_business_parent
 
 router = APIRouter(prefix="/businesses", tags=["Businesses"])
 
 INVITE_EXPIRE_HOURS = 24 * 7
+MAX_BUSINESS_PHOTOS = 12
 ROLE_LABELS = {
     BusinessTeamRole.corporate_admin: "corporate admin",
     BusinessTeamRole.branch_manager: "branch manager",
@@ -75,6 +82,39 @@ def _validate_relations(
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid category_id")
     if city_id is not None and db.get(City, city_id) is None:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid city_id")
+
+
+async def _validated_photo_upload(file: UploadFile) -> tuple[bytes, str, str]:
+    content_type = (file.content_type or "").lower()
+    if content_type not in ALLOWED_IMAGE_TYPES:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Business photo must be a JPG, PNG, WebP, or GIF file",
+        )
+
+    data = await file.read(settings.max_cover_image_bytes + 1)
+    if len(data) > settings.max_cover_image_bytes:
+        raise HTTPException(
+            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            detail="Business photo must be 5 MB or smaller",
+        )
+    if not data:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Business photo file is empty",
+        )
+
+    extension = _detect_image_extension(data)
+    if extension is None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Business photo file is not a valid image",
+        )
+    return data, content_type, extension
+
+
+def _can_manage_photos(db: Session, user: User, business: Business) -> bool:
+    return can_edit_business_fields(db, user, business, {"logo_url"})
 
 
 def _load_business(db: Session, business_id: int) -> BusinessOut:
@@ -147,6 +187,174 @@ def _team_manager_business(db: Session, user: User, business_id: int) -> Busines
             detail="Only brand owners and corporate admins can manage teams",
         )
     return business
+
+
+@router.get("/{business_id}/photos", response_model=list[BusinessPhotoOut])
+def list_business_photos(business_id: int, db: Session = Depends(get_db)):
+    business = db.get(Business, business_id)
+    if business is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Business not found")
+    return db.scalars(
+        select(BusinessPhoto)
+        .where(BusinessPhoto.business_id == business_id)
+        .order_by(
+            BusinessPhoto.is_primary.desc(),
+            BusinessPhoto.sort_order.asc(),
+            BusinessPhoto.id.asc(),
+        )
+    ).all()
+
+
+@router.post(
+    "/{business_id}/photos",
+    response_model=BusinessPhotoOut,
+    status_code=status.HTTP_201_CREATED,
+)
+async def upload_business_photo(
+    business_id: int,
+    file: UploadFile = File(...),
+    caption: str | None = Form(default=None),
+    current_user: User = Depends(get_current_active_user),
+    db: Session = Depends(get_db),
+):
+    business = db.get(Business, business_id)
+    if business is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Business not found")
+    if not _can_manage_photos(db, current_user, business):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only listing owners and corporate admins can manage photos",
+        )
+
+    photo_count = db.scalar(
+        select(func.count(BusinessPhoto.id)).where(BusinessPhoto.business_id == business_id)
+    ) or 0
+    if photo_count >= MAX_BUSINESS_PHOTOS:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Each listing can have at most {MAX_BUSINESS_PHOTOS} photos",
+        )
+
+    data, _, extension = await _validated_photo_upload(file)
+    clean_caption = caption.strip() if caption else None
+    if clean_caption and len(clean_caption) > 200:
+        clean_caption = clean_caption[:200]
+
+    now = utcnow()
+    relative_path = (
+        Path("businesses")
+        / str(business_id)
+        / f"{now.year:04d}"
+        / f"{now.month:02d}"
+        / f"{uuid4().hex}{extension}"
+    )
+    destination = Path(settings.upload_dir) / relative_path
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    destination.write_bytes(data)
+
+    url = f"{settings.backend_url.rstrip('/')}/uploads/{relative_path.as_posix()}"
+    photo = BusinessPhoto(
+        business_id=business_id,
+        url=url,
+        storage_path=relative_path.as_posix(),
+        caption=clean_caption,
+        sort_order=photo_count,
+        is_primary=photo_count == 0,
+    )
+    try:
+        db.add(photo)
+        db.commit()
+        db.refresh(photo)
+    except Exception:
+        destination.unlink(missing_ok=True)
+        db.rollback()
+        raise
+    return photo
+
+
+@router.patch("/{business_id}/photos/{photo_id}", response_model=BusinessPhotoOut)
+def update_business_photo(
+    business_id: int,
+    photo_id: int,
+    payload: BusinessPhotoUpdate,
+    current_user: User = Depends(get_current_active_user),
+    db: Session = Depends(get_db),
+):
+    business = db.get(Business, business_id)
+    if business is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Business not found")
+    if not _can_manage_photos(db, current_user, business):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only listing owners and corporate admins can manage photos",
+        )
+    photo = db.scalar(
+        select(BusinessPhoto).where(
+            BusinessPhoto.business_id == business_id,
+            BusinessPhoto.id == photo_id,
+        )
+    )
+    if photo is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Photo not found")
+
+    if payload.caption is not None:
+        photo.caption = payload.caption.strip() or None
+    if payload.sort_order is not None:
+        photo.sort_order = payload.sort_order
+    if payload.is_primary is True:
+        db.query(BusinessPhoto).filter(BusinessPhoto.business_id == business_id).update(
+            {BusinessPhoto.is_primary: False}
+        )
+        photo.is_primary = True
+    elif payload.is_primary is False:
+        photo.is_primary = False
+
+    db.add(photo)
+    db.commit()
+    db.refresh(photo)
+    return photo
+
+
+@router.delete("/{business_id}/photos/{photo_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_business_photo(
+    business_id: int,
+    photo_id: int,
+    current_user: User = Depends(get_current_active_user),
+    db: Session = Depends(get_db),
+):
+    business = db.get(Business, business_id)
+    if business is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Business not found")
+    if not _can_manage_photos(db, current_user, business):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only listing owners and corporate admins can manage photos",
+        )
+    photo = db.scalar(
+        select(BusinessPhoto).where(
+            BusinessPhoto.business_id == business_id,
+            BusinessPhoto.id == photo_id,
+        )
+    )
+    if photo is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Photo not found")
+
+    was_primary = photo.is_primary
+    storage_path = photo.storage_path
+    db.delete(photo)
+    db.commit()
+    (Path(settings.upload_dir) / storage_path).unlink(missing_ok=True)
+
+    if was_primary:
+        replacement = db.scalar(
+            select(BusinessPhoto)
+            .where(BusinessPhoto.business_id == business_id)
+            .order_by(BusinessPhoto.sort_order.asc(), BusinessPhoto.id.asc())
+        )
+        if replacement is not None:
+            replacement.is_primary = True
+            db.add(replacement)
+            db.commit()
 
 
 @router.get("", response_model=BusinessList)

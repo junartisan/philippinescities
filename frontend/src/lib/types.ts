@@ -92,6 +92,17 @@ export interface BusinessBrief {
   slug: string;
 }
 
+export interface BusinessPhoto {
+  id: number;
+  business_id: number;
+  url: string;
+  caption: string | null;
+  sort_order: number;
+  is_primary: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface Business {
   id: number;
   name: string;
@@ -118,7 +129,9 @@ export interface Business {
   verification_method: BusinessVerificationMethod | null;
   lineage: BusinessBrief[];
   branches: BusinessBrief[];
+  photos: BusinessPhoto[];
   my_role: BusinessTeamRole | "owner" | null;
+
   category: Category;
   city: City;
   owner: UserPublic | null;

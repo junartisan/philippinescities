@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { Newspaper, Pencil, Plus, ShieldCheck, Sparkles, Store, Trash2, Users } from "lucide-react";
+import { ImageIcon, Newspaper, Pencil, Plus, ShieldCheck, Sparkles, Store, Trash2, Users } from "lucide-react";
 import { api, errorMessage } from "@/lib/api";
 import {
   Alert,
@@ -185,6 +185,16 @@ export default function MyListingsPage() {
                       className={buttonClass("secondary", "sm")}
                     >
                       View
+                    </Link>
+                  ) : null}
+                  {(business.my_role === "owner" ||
+                    business.my_role === "corporate_admin") ? (
+                    <Link
+                      href={`/dashboard/listings/${business.id}/photos`}
+                      className={buttonClass("secondary", "sm")}
+                    >
+                      <ImageIcon className="h-3.5 w-3.5" />
+                      Photos
                     </Link>
                   ) : null}
                   {(business.my_role === "owner" ||

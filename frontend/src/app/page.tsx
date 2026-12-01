@@ -69,55 +69,60 @@ export default function HomePage() {
 
   return (
     <div>
-      <section className="relative overflow-hidden bg-gradient-to-br from-emerald-950 via-emerald-900 to-teal-800 text-white">
-        <div className="absolute -left-24 top-10 h-72 w-72 rounded-full bg-amber-300/10 blur-3xl" />
-        <div className="absolute -right-16 bottom-0 h-80 w-80 rounded-full bg-teal-300/10 blur-3xl" />
-        <div className="relative mx-auto max-w-6xl px-4 py-20 sm:py-24">
-          <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3.5 py-1.5 text-xs font-medium text-emerald-50">
-            <MapPin className="h-3.5 w-3.5" />
-            The Philippine business directory
-          </span>
-          <h1 className="mt-6 max-w-3xl text-4xl font-semibold leading-tight tracking-tight sm:text-5xl">
-            Find local businesses that make the Philippines feel like home.
-          </h1>
-          <p className="mt-5 max-w-2xl text-base leading-7 text-emerald-100/90 sm:text-lg">
-            Browse restaurants, hotels, shops, and services by category and city.
-            Business owners can claim their listing, keep it current, and hear
-            directly from customers.
-          </p>
+      <section
+        className="relative isolate overflow-hidden bg-emerald-950 bg-cover bg-center text-white"
+        style={{ backgroundImage: "url('/hero-philippines.svg')" }}
+      >
+        <div className="absolute inset-0 bg-gradient-to-r from-emerald-950/90 via-emerald-950/45 to-transparent" />
+        <div className="absolute inset-0 bg-gradient-to-t from-emerald-950/70 via-transparent to-emerald-950/20" />
+        <div className="relative mx-auto flex min-h-[30rem] max-w-6xl items-center px-4 py-20 sm:py-24">
+          <div className="w-full">
+            <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3.5 py-1.5 text-xs font-medium text-emerald-50 backdrop-blur">
+              <MapPin className="h-3.5 w-3.5" />
+              The Philippine business directory
+            </span>
+            <h1 className="mt-6 max-w-3xl text-4xl font-semibold leading-tight tracking-tight sm:text-5xl">
+              Find local businesses that make the Philippines feel like home.
+            </h1>
+            <p className="mt-5 max-w-2xl text-base leading-7 text-emerald-50/90 sm:text-lg">
+              Browse restaurants, hotels, shops, and services by category and city.
+              Business owners can claim their listing, upload photos, and keep it
+              current.
+            </p>
 
-          <form
-            onSubmit={handleSearch}
-            className="mt-8 flex max-w-2xl flex-col gap-2 rounded-2xl bg-white p-2 shadow-lg sm:flex-row"
-          >
-            <div className="relative flex-1">
-              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-              <input
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                className="w-full rounded-xl border-0 bg-transparent py-3 pl-10 pr-3 text-sm text-slate-900 outline-none placeholder:text-slate-400"
-                placeholder="Search businesses, services, or places"
-                aria-label="Search businesses"
-              />
+            <form
+              onSubmit={handleSearch}
+              className="mt-8 flex max-w-2xl flex-col gap-2 rounded-2xl bg-white p-2 shadow-lg sm:flex-row"
+            >
+              <div className="relative flex-1">
+                <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <input
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                  className="w-full rounded-xl border-0 bg-transparent py-3 pl-10 pr-3 text-sm text-slate-900 outline-none placeholder:text-slate-400"
+                  placeholder="Search businesses, services, or places"
+                  aria-label="Search businesses"
+                />
+              </div>
+              <button type="submit" className={buttonClass("primary")}>
+                Search
+              </button>
+            </form>
+
+            <div className="mt-10 flex flex-wrap items-center gap-x-8 gap-y-3 text-sm text-emerald-50/80">
+              <span className="inline-flex items-center gap-2">
+                <Store className="h-4 w-4" />
+                {loading ? "—" : total} listings
+              </span>
+              <span className="inline-flex items-center gap-2">
+                <ShieldCheck className="h-4 w-4" />
+                {loading ? "—" : categories.length} categories
+              </span>
+              <span className="inline-flex items-center gap-2">
+                <MapPin className="h-4 w-4" />
+                {loading ? "—" : cities.length} cities
+              </span>
             </div>
-            <button type="submit" className={buttonClass("primary")}>
-              Search
-            </button>
-          </form>
-
-          <div className="mt-10 flex flex-wrap items-center gap-x-8 gap-y-3 text-sm text-emerald-100/80">
-            <span className="inline-flex items-center gap-2">
-              <Store className="h-4 w-4" />
-              {loading ? "—" : total} listings
-            </span>
-            <span className="inline-flex items-center gap-2">
-              <ShieldCheck className="h-4 w-4" />
-              {loading ? "—" : categories.length} categories
-            </span>
-            <span className="inline-flex items-center gap-2">
-              <MapPin className="h-4 w-4" />
-              {loading ? "—" : cities.length} cities
-            </span>
           </div>
         </div>
       </section>

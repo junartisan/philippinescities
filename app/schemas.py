@@ -193,6 +193,23 @@ class BusinessBrief(ORMModel):
     slug: str
 
 
+class BusinessPhotoOut(ORMModel):
+    id: int
+    business_id: int
+    url: str
+    caption: str | None
+    sort_order: int
+    is_primary: bool
+    created_at: datetime
+    updated_at: datetime
+
+
+class BusinessPhotoUpdate(BaseModel):
+    caption: str | None = Field(default=None, max_length=200)
+    sort_order: int | None = Field(default=None, ge=0, le=999)
+    is_primary: bool | None = None
+
+
 class BusinessOut(ORMModel):
     id: int
     name: str
@@ -219,6 +236,7 @@ class BusinessOut(ORMModel):
     verification_method: BusinessVerificationMethod | None = None
     lineage: list[BusinessBrief] = Field(default_factory=list)
     branches: list[BusinessBrief] = Field(default_factory=list)
+    photos: list[BusinessPhotoOut] = Field(default_factory=list)
     my_role: str | None = None
     category: CategoryOut
     city: CityOut

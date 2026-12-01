@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 640" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#042f2e"/>
+      <stop offset="0.45" stop-color="#0f766e"/>
+      <stop offset="1" stop-color="#134e4a"/>
+    </linearGradient>
+    <radialGradient id="sun" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#fde68a" stop-opacity="0.95"/>
+      <stop offset="0.55" stop-color="#fbbf24" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#fbbf24" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="mountainBack" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#115e59" stop-opacity="0.9"/>
+      <stop offset="1" stop-color="#064e3b" stop-opacity="0.7"/>
+    </linearGradient>
+    <linearGradient id="mountainFront" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#064e3b"/>
+      <stop offset="1" stop-color="#022c22"/>
+    </linearGradient>
+    <linearGradient id="sea" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0d9488" stop-opacity="0.75"/>
+      <stop offset="1" stop-color="#042f2e" stop-opacity="0.95"/>
+    </linearGradient>
+    <linearGradient id="shade" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#021a17" stop-opacity="0.78"/>
+      <stop offset="0.55" stop-color="#021a17" stop-opacity="0.28"/>
+      <stop offset="1" stop-color="#021a17" stop-opacity="0.05"/>
+    </linearGradient>
+  </defs>
+  <rect width="1600" height="640" fill="url(#sky)"/>
+  <circle cx="1210" cy="150" r="190" fill="url(#sun)"/>
+  <circle cx="1210" cy="150" r="54" fill="#fde68a" opacity="0.85"/>
+  <path d="M0 385 L135 295 L245 355 L390 230 L520 350 L650 275 L790 365 L930 245 L1080 350 L1225 265 L1390 360 L1600 270 L1600 640 L0 640 Z" fill="url(#mountainBack)"/>
+  <path d="M0 430 L180 335 L330 415 L500 300 L680 420 L860 325 L1030 425 L1200 330 L1400 430 L1600 350 L1600 640 L0 640 Z" fill="url(#mountainFront)"/>
+  <path d="M0 455 C180 435 320 475 500 452 C680 429 820 470 1000 448 C1180 426 1360 468 1600 442 L1600 640 L0 640 Z" fill="url(#sea)"/>
+  <g fill="none" stroke="#5eead4" stroke-opacity="0.3" stroke-width="3">
+    <path d="M40 500 C180 480 300 520 460 496 C620 472 760 514 920 490 C1080 466 1240 508 1560 484"/>
+    <path d="M80 548 C240 526 380 568 560 542 C740 516 900 560 1080 534 C1260 508 1420 552 1580 528"/>
+    <path d="M20 600 C200 576 360 618 540 592 C720 566 880 608 1060 582 C1240 556 1420 600 1600 574"/>
+  </g>
+  <g fill="#022c22" opacity="0.9">
+    <path d="M1280 455 C1300 420 1330 410 1360 438 C1385 410 1415 425 1435 455 Z"/>
+    <path d="M1440 455 C1460 430 1485 424 1512 448 C1532 428 1555 438 1575 458 Z"/>
+  </g>
+  <rect width="1600" height="640" fill="url(#shade)"/>
+</svg>

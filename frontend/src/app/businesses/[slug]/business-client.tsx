@@ -9,6 +9,7 @@ import {
   ChevronRight,
   Clock3,
   Globe,
+  ImageIcon,
   Mail,
   MapPin,
   Network,
@@ -25,6 +26,7 @@ import { useAuth } from "@/components/auth-provider";
 import { hasRole } from "@/lib/roles";
 import { AdSlot } from "@/components/adsense";
 import { BusinessArticles } from "@/components/business-articles";
+import { BusinessPhotoGallery } from "@/components/business-photo-gallery";
 import { BusinessVerificationBox } from "@/components/business-verification-box";
 import { ClaimBox } from "@/components/claim-box";
 import { ReviewSection } from "@/components/review-section";
@@ -109,6 +111,9 @@ export default function BusinessDetailPage() {
       user?.id === business.owner?.id ||
       hasRole(user, "admin"));
   const canManageTeam = role === "owner" || role === "corporate_admin";
+  const canManagePhotos =
+    Boolean(user) &&
+    (role === "owner" || role === "corporate_admin" || hasRole(user, "admin"));
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8">
@@ -250,6 +255,15 @@ export default function BusinessDetailPage() {
                 Manage updates
               </Link>
             ) : null}
+            {canManagePhotos ? (
+              <Link
+                href={`/dashboard/listings/${business.id}/photos`}
+                className={buttonClass("secondary", "sm")}
+              >
+                <ImageIcon className="h-4 w-4" />
+                Manage photos
+              </Link>
+            ) : null}
             {canManageTeam ? (
               <Link
                 href={`/dashboard/listings/${business.id}/team`}
@@ -286,6 +300,8 @@ export default function BusinessDetailPage() {
 
       <div className="mt-6 grid gap-6 lg:grid-cols-3">
         <div className="space-y-6 lg:col-span-2">
+          <BusinessPhotoGallery photos={business.photos} name={business.name} />
+
           <section className="rounded-2xl border border-stone-200 bg-white p-6 shadow-sm">
             <h2 className="text-lg font-semibold text-slate-900">About</h2>
             <p className="mt-3 whitespace-pre-line text-sm leading-7 text-slate-600">

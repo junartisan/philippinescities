@@ -422,6 +422,11 @@ class Business(TimestampMixin, Base):
     verifications: Mapped[list[BusinessVerification]] = relationship(
         back_populates="business", cascade="all, delete-orphan"
     )
+    photos: Mapped[list["BusinessPhoto"]] = relationship(
+        back_populates="business",
+        cascade="all, delete-orphan",
+        order_by="BusinessPhoto.sort_order",
+    )
     verified_by: Mapped[User | None] = relationship(foreign_keys=[verified_by_id])
 
     @property
@@ -449,6 +454,22 @@ class Business(TimestampMixin, Base):
         if paid_until.tzinfo is None:
             paid_until = paid_until.replace(tzinfo=timezone.utc)
         return paid_until > utcnow()
+
+
+class BusinessPhoto(TimestampMixin, Base):
+    __tablename__ = "business_photos"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    business_id: Mapped[int] = mapped_column(
+        ForeignKey("businesses.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    url: Mapped[str] = mapped_column(String(500), nullable=False)
+    storage_path: Mapped[str] = mapped_column(String(500), nullable=False)
+    caption: Mapped[str | None] = mapped_column(String(200))
+    sort_order: Mapped[int] = mapped_column(default=0, index=True, nullable=False)
+    is_primary: Mapped[bool] = mapped_column(default=False, index=True, nullable=False)
+
+    business: Mapped[Business] = relationship(back_populates="photos")
 
 
 class Claim(TimestampMixin, Base):

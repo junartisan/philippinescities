@@ -30,6 +30,7 @@ def business_query():
             joinedload(Business.category),
             joinedload(Business.city),
             joinedload(Business.owner),
+            joinedload(Business.photos),
         )
     )
 

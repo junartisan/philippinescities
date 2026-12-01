@@ -1645,6 +1645,92 @@ def test_cover_image_upload_limit(client):
     assert rejected.status_code == 413
 
 
+def test_business_photo_management(client):
+    from pathlib import Path
+    from urllib.parse import urlparse
+
+    categories = client.get("/api/categories").json()
+    cities = client.get("/api/cities").json()
+    register(client, "photo-owner@example.com", "Photo Owner")
+    register(client, "photo-stranger@example.com", "Photo Stranger")
+    headers = login(client, "photo-owner@example.com", "password123")
+    stranger_headers = login(client, "photo-stranger@example.com", "password123")
+
+    created = client.post(
+        "/api/businesses",
+        headers=headers,
+        json={
+            "name": "Photo Owner Cafe",
+            "description": "A listing with an owner-managed photo gallery.",
+            "address": "1 Photo Street",
+            "category_id": categories[0]["id"],
+            "city_id": cities[0]["id"],
+        },
+    )
+    assert created.status_code == 201, created.text
+    business = created.json()
+    business_id = business["id"]
+
+    png = b"\x89PNG\r\n\x1a\n" + b"0" * 64
+    rejected = client.post(
+        f"/api/businesses/{business_id}/photos",
+        headers=stranger_headers,
+        files={"file": ("stranger.png", png, "image/png")},
+    )
+    assert rejected.status_code == 403
+
+    first = client.post(
+        f"/api/businesses/{business_id}/photos",
+        headers=headers,
+        files={"file": ("front.png", png, "image/png")},
+    )
+    assert first.status_code == 201, first.text
+    first_photo = first.json()
+    assert first_photo["is_primary"] is True
+    first_path = Path("uploads") / urlparse(first_photo["url"]).path.removeprefix("/uploads/")
+    assert first_path.exists()
+
+    second = client.post(
+        f"/api/businesses/{business_id}/photos",
+        headers=headers,
+        data={"caption": "Dining area"},
+        files={"file": ("dining.png", png, "image/png")},
+    )
+    assert second.status_code == 201, second.text
+    second_photo = second.json()
+    assert second_photo["is_primary"] is False
+    assert second_photo["caption"] == "Dining area"
+
+    detail = client.get(f"/api/businesses/slug/{business['slug']}", headers=headers).json()
+    assert len(detail["photos"]) == 2
+
+    patched = client.patch(
+        f"/api/businesses/{business_id}/photos/{second_photo['id']}",
+        headers=headers,
+        json={"caption": "Main dining area", "is_primary": True},
+    )
+    assert patched.status_code == 200, patched.text
+    assert patched.json()["caption"] == "Main dining area"
+    assert patched.json()["is_primary"] is True
+
+    deleted = client.delete(
+        f"/api/businesses/{business_id}/photos/{first_photo['id']}",
+        headers=headers,
+    )
+    assert deleted.status_code == 204, deleted.text
+    assert not first_path.exists()
+
+    remaining = client.get(f"/api/businesses/{business_id}/photos").json()
+    assert len(remaining) == 1
+    assert remaining[0]["is_primary"] is True
+
+    cleanup = client.delete(
+        f"/api/businesses/{business_id}/photos/{second_photo['id']}",
+        headers=headers,
+    )
+    assert cleanup.status_code == 204, cleanup.text
+
+
 def test_city_post_rich_text_is_sanitized(client):
     cities = client.get("/api/cities").json()
     admin_headers = login(client, "admin@example.com", "adminpassword")
