@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense, type ReactNode } from "react";
 import { DynamicMarker } from "@/components/dynamic-marker";
 import { StructuredData } from "@/components/structured-data";
+import { businessGoogleMapsUrl } from "@/lib/maps";
 import { primaryBusinessPhoto } from "@/lib/photos";
 import { absoluteUrl, buildMetadata, excerpt, fetchSeoData } from "@/lib/seo";
 import type { Business } from "@/lib/types";
@@ -69,7 +70,7 @@ async function BusinessStructuredData({ params }: MetadataProps) {
     "@type": "LocalBusiness",
     name: business.name,
     url: absoluteUrl(path),
-    hasMap: business.google_maps_url || undefined,
+    hasMap: businessGoogleMapsUrl(business),
     image: primaryBusinessPhoto(business.photos)?.url ?? business.logo_url ?? undefined,
     description: business.description || undefined,
     telephone: business.phone || undefined,

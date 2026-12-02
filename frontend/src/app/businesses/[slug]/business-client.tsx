@@ -44,6 +44,11 @@ import {
   Stars,
 } from "@/components/ui";
 import { formatDate } from "@/lib/utils";
+import {
+  businessGoogleMapsDirectionsUrl,
+  businessGoogleMapsEmbedUrl,
+  businessGoogleMapsUrl,
+} from "@/lib/maps";
 import type { Business, BusinessVerificationStatus } from "@/lib/types";
 
 function ActionMenu({
@@ -180,6 +185,9 @@ export default function BusinessDetailPage() {
   const canManagePhotos =
     Boolean(user) &&
     (role === "owner" || role === "corporate_admin" || hasRole(user, "admin"));
+  const mapsUrl = businessGoogleMapsUrl(business);
+  const mapsDirectionsUrl = businessGoogleMapsDirectionsUrl(business);
+  const mapsEmbedUrl = businessGoogleMapsEmbedUrl(business);
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8">
@@ -304,17 +312,15 @@ export default function BusinessDetailPage() {
             </div>
           </div>
           <div className="flex shrink-0 flex-wrap items-start gap-2">
-            {business.google_maps_url ? (
-              <a
-                href={websiteHref(business.google_maps_url)}
-                target="_blank"
-                rel="noreferrer"
-                className={buttonClass("secondary", "sm")}
-              >
-                <MapPin className="h-4 w-4" />
-                Directions
-              </a>
-            ) : null}
+            <a
+              href={mapsDirectionsUrl}
+              target="_blank"
+              rel="noreferrer"
+              className={buttonClass("secondary", "sm")}
+            >
+              <MapPin className="h-4 w-4" />
+              Directions
+            </a>
             {canManage || canManagePhotos || canManageTeam ? (
               <ActionMenu label="Manage">
                 {canManage ? (
@@ -399,6 +405,63 @@ export default function BusinessDetailPage() {
             <p className="mt-3 whitespace-pre-line text-sm leading-7 text-slate-600">
               {business.description || "This business has not added a description yet."}
             </p>
+          </section>
+
+          <section
+            aria-labelledby="business-location-heading"
+            className="overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm"
+          >
+            <div className="flex flex-wrap items-start justify-between gap-4 p-6 pb-4">
+              <div>
+                <h2
+                  id="business-location-heading"
+                  className="text-lg font-semibold text-slate-900"
+                >
+                  Location
+                </h2>
+                <p className="mt-1 text-sm text-slate-600">
+                  {business.address ||
+                    `${business.city.name}${
+                      business.city.province
+                        ? `, ${business.city.province}`
+                        : ""
+                    }`}
+                </p>
+                {!business.address ? (
+                  <p className="mt-1 text-xs text-slate-500">
+                    The map marker is approximate until a full address is added.
+                  </p>
+                ) : null}
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <a
+                  href={mapsDirectionsUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className={buttonClass("primary", "sm")}
+                >
+                  <MapPin className="h-4 w-4" />
+                  Directions
+                </a>
+                <a
+                  href={mapsUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className={buttonClass("secondary", "sm")}
+                >
+                  <Globe className="h-4 w-4" />
+                  Open in Google Maps
+                </a>
+              </div>
+            </div>
+            <iframe
+              title={`Google Map of ${business.name}`}
+              src={mapsEmbedUrl}
+              loading="lazy"
+              allowFullScreen
+              referrerPolicy="no-referrer-when-downgrade"
+              className="block h-72 w-full border-0 sm:h-80"
+            />
           </section>
 
           <section className="rounded-2xl border border-stone-200 bg-white p-6 shadow-sm">
@@ -565,21 +628,7 @@ export default function BusinessDetailPage() {
                   {business.website}
                 </a>
               ) : null}
-              {business.google_maps_url ? (
-                <a
-                  href={websiteHref(business.google_maps_url)}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="flex items-center gap-2.5 text-slate-600 hover:text-emerald-700"
-                >
-                  <MapPin className="h-4 w-4 shrink-0 text-slate-400" />
-                  Open in Google Maps
-                </a>
-              ) : null}
-              {!business.phone &&
-              !business.email &&
-              !business.website &&
-              !business.google_maps_url ? (
+              {!business.phone && !business.email && !business.website ? (
                 <p className="text-sm text-slate-500">
                   No contact details have been added yet.
                 </p>

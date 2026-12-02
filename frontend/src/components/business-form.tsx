@@ -471,7 +471,7 @@ export function BusinessForm({ business }: { business?: Business }) {
               <Field
                 label="Google Maps link"
                 htmlFor="google_maps_url"
-                hint="Paste the share link from Google Maps so customers can find this location."
+                hint="Optional. Paste a Google Maps share link for exact directions. The listing map is generated from the address and city."
               >
                 <input
                   id="google_maps_url"
