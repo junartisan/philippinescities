@@ -22,6 +22,7 @@ BRANCH_FIELDS = {
     "city_id",
     "phone",
     "email",
+    "google_maps_url",
     "hours",
 }
 PROMO_FIELDS = {

@@ -1,4 +1,5 @@
 from datetime import datetime
+from urllib.parse import urlparse
 
 from pydantic import (
     BaseModel,
@@ -33,6 +34,24 @@ from app.utils import sanitize_post_body
 
 class ORMModel(BaseModel):
     model_config = ConfigDict(from_attributes=True)
+
+
+def normalize_google_maps_url(value: str | None) -> str | None:
+    if value is None:
+        return None
+    candidate = value.strip()
+    if not candidate:
+        return None
+    parsed = urlparse(candidate)
+    if parsed.scheme:
+        if parsed.scheme.lower() not in {"http", "https"}:
+            raise ValueError("Enter a valid Google Maps link")
+    else:
+        candidate = f"https://{candidate}"
+        parsed = urlparse(candidate)
+    if not parsed.netloc:
+        raise ValueError("Enter a valid Google Maps link")
+    return candidate
 
 
 class UserRegister(BaseModel):
@@ -162,6 +181,7 @@ class BusinessCreate(BaseModel):
     phone: str | None = Field(default=None, max_length=50)
     email: EmailStr | None = None
     website: str | None = Field(default=None, max_length=255)
+    google_maps_url: str | None = Field(default=None, max_length=500)
     logo_url: str | None = Field(default=None, max_length=500)
     category_id: int
     city_id: int
@@ -169,6 +189,11 @@ class BusinessCreate(BaseModel):
     hours: str | None = Field(default=None, max_length=500)
     promo_headline: str | None = Field(default=None, max_length=200)
     promo_details: str | None = Field(default=None, max_length=5000)
+
+    @field_validator("google_maps_url")
+    @classmethod
+    def validate_google_maps_url(cls, value: str | None) -> str | None:
+        return normalize_google_maps_url(value)
 
 
 class BusinessUpdate(BaseModel):
@@ -178,6 +203,7 @@ class BusinessUpdate(BaseModel):
     phone: str | None = Field(default=None, max_length=50)
     email: EmailStr | None = None
     website: str | None = Field(default=None, max_length=255)
+    google_maps_url: str | None = Field(default=None, max_length=500)
     logo_url: str | None = Field(default=None, max_length=500)
     category_id: int | None = None
     city_id: int | None = None
@@ -185,6 +211,11 @@ class BusinessUpdate(BaseModel):
     hours: str | None = Field(default=None, max_length=500)
     promo_headline: str | None = Field(default=None, max_length=200)
     promo_details: str | None = Field(default=None, max_length=5000)
+
+    @field_validator("google_maps_url")
+    @classmethod
+    def validate_google_maps_url(cls, value: str | None) -> str | None:
+        return normalize_google_maps_url(value)
 
 
 class BusinessBrief(ORMModel):
@@ -219,6 +250,7 @@ class BusinessOut(ORMModel):
     phone: str | None
     email: EmailStr | None
     website: str | None
+    google_maps_url: str | None
     logo_url: str | None
     status: BusinessStatus
     is_claimed: bool

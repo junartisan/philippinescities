@@ -27,6 +27,7 @@ type EditableField =
   | "phone"
   | "email"
   | "website"
+  | "google_maps_url"
   | "logo_url"
   | "category_id"
   | "city_id"
@@ -47,6 +48,7 @@ const BRANCH_FIELDS: EditableField[] = [
   "city_id",
   "phone",
   "email",
+  "google_maps_url",
   "hours",
 ];
 const PROMO_FIELDS: EditableField[] = ["promo_headline", "promo_details"];
@@ -65,6 +67,7 @@ interface FormState {
   phone: string;
   email: string;
   website: string;
+  google_maps_url: string;
   logo_url: string;
   category_id: string;
   city_id: string;
@@ -81,6 +84,7 @@ const emptyForm: FormState = {
   phone: "",
   email: "",
   website: "",
+  google_maps_url: "",
   logo_url: "",
   category_id: "",
   city_id: "",
@@ -98,6 +102,7 @@ function formFromBusiness(business: Business): FormState {
     phone: business.phone ?? "",
     email: business.email ?? "",
     website: business.website ?? "",
+    google_maps_url: business.google_maps_url ?? "",
     logo_url: business.logo_url ?? "",
     category_id: String(business.category.id),
     city_id: String(business.city.id),
@@ -212,6 +217,7 @@ export function BusinessForm({ business }: { business?: Business }) {
     put("phone", form.phone.trim() || null);
     put("email", form.email.trim() || null);
     put("website", form.website.trim() || null);
+    put("google_maps_url", form.google_maps_url.trim() || null);
     put("logo_url", form.logo_url.trim() || null);
     put("category_id", Number(form.category_id));
     put("city_id", Number(form.city_id));
@@ -418,7 +424,7 @@ export function BusinessForm({ business }: { business?: Business }) {
         </div>
       </section>
 
-      {can("phone") || can("email") || can("website") || can("logo_url") ? (
+      {can("phone") || can("email") || can("website") || can("google_maps_url") || can("logo_url") ? (
         <section className="rounded-2xl border border-stone-200 bg-white p-6 shadow-sm">
           <h2 className="text-base font-semibold text-slate-900">
             Contact and online presence
@@ -458,6 +464,21 @@ export function BusinessForm({ business }: { business?: Business }) {
                   value={form.website}
                   onChange={(event) => update("website", event.target.value)}
                   placeholder="https://business.ph"
+                />
+              </Field>
+            ) : null}
+            {can("google_maps_url") ? (
+              <Field
+                label="Google Maps link"
+                htmlFor="google_maps_url"
+                hint="Paste the share link from Google Maps so customers can find this location."
+              >
+                <input
+                  id="google_maps_url"
+                  className={inputClass}
+                  value={form.google_maps_url}
+                  onChange={(event) => update("google_maps_url", event.target.value)}
+                  placeholder="https://maps.app.goo.gl/…"
                 />
               </Field>
             ) : null}

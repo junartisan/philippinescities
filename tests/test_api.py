@@ -1731,6 +1731,47 @@ def test_business_photo_management(client):
     assert cleanup.status_code == 204, cleanup.text
 
 
+def test_business_google_maps_link(client):
+    categories = client.get("/api/categories").json()
+    cities = client.get("/api/cities").json()
+    register(client, "maps-owner@example.com", "Maps Owner")
+    headers = login(client, "maps-owner@example.com", "password123")
+
+    created = client.post(
+        "/api/businesses",
+        headers=headers,
+        json={
+            "name": "Map Link Cafe",
+            "google_maps_url": "maps.app.goo.gl/abc123",
+            "category_id": categories[0]["id"],
+            "city_id": cities[0]["id"],
+        },
+    )
+    assert created.status_code == 201, created.text
+    business = created.json()
+    assert business["google_maps_url"] == "https://maps.app.goo.gl/abc123"
+
+    updated = client.patch(
+        f"/api/businesses/{business['id']}",
+        headers=headers,
+        json={"google_maps_url": "https://www.google.com/maps?cid=123"},
+    )
+    assert updated.status_code == 200, updated.text
+    assert updated.json()["google_maps_url"] == "https://www.google.com/maps?cid=123"
+
+    detail = client.get(
+        f"/api/businesses/slug/{business['slug']}", headers=headers
+    ).json()
+    assert detail["google_maps_url"] == "https://www.google.com/maps?cid=123"
+
+    rejected = client.patch(
+        f"/api/businesses/{business['id']}",
+        headers=headers,
+        json={"google_maps_url": "javascript:alert(1)"},
+    )
+    assert rejected.status_code == 422
+
+
 def test_city_post_rich_text_is_sanitized(client):
     cities = client.get("/api/cities").json()
     admin_headers = login(client, "admin@example.com", "adminpassword")

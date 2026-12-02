@@ -69,6 +69,7 @@ async function BusinessStructuredData({ params }: MetadataProps) {
     "@type": "LocalBusiness",
     name: business.name,
     url: absoluteUrl(path),
+    hasMap: business.google_maps_url || undefined,
     image: primaryBusinessPhoto(business.photos)?.url ?? business.logo_url ?? undefined,
     description: business.description || undefined,
     telephone: business.phone || undefined,

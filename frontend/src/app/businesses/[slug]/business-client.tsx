@@ -246,6 +246,17 @@ export default function BusinessDetailPage() {
                 Read reviews
               </a>
             ) : null}
+            {business.google_maps_url ? (
+              <a
+                href={websiteHref(business.google_maps_url)}
+                target="_blank"
+                rel="noreferrer"
+                className={buttonClass("secondary", "sm")}
+              >
+                <MapPin className="h-4 w-4" />
+                Directions
+              </a>
+            ) : null}
             {canManage && business.status === "approved" ? (
               <Link
                 href={`/dashboard/listings/${business.id}/articles`}
@@ -473,7 +484,21 @@ export default function BusinessDetailPage() {
                   {business.website}
                 </a>
               ) : null}
-              {!business.phone && !business.email && !business.website ? (
+              {business.google_maps_url ? (
+                <a
+                  href={websiteHref(business.google_maps_url)}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="flex items-center gap-2.5 text-slate-600 hover:text-emerald-700"
+                >
+                  <MapPin className="h-4 w-4 shrink-0 text-slate-400" />
+                  Open in Google Maps
+                </a>
+              ) : null}
+              {!business.phone &&
+              !business.email &&
+              !business.website &&
+              !business.google_maps_url ? (
                 <p className="text-sm text-slate-500">
                   No contact details have been added yet.
                 </p>

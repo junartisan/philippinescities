@@ -112,6 +112,7 @@ export interface Business {
   phone: string | null;
   email: string | null;
   website: string | null;
+  google_maps_url: string | null;
   logo_url: string | null;
   status: BusinessStatus;
   is_claimed: boolean;
@@ -534,6 +535,7 @@ export interface BusinessPayload {
   phone: string | null;
   email: string | null;
   website: string | null;
+  google_maps_url: string | null;
   logo_url: string | null;
   category_id: number;
   city_id: number;

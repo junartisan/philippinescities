@@ -87,6 +87,10 @@ def ensure_schema(engine: Engine) -> None:
                 connection.exec_driver_sql(
                     "ALTER TABLE businesses ADD COLUMN hours VARCHAR(500)"
                 )
+            if "google_maps_url" not in existing:
+                connection.exec_driver_sql(
+                    "ALTER TABLE businesses ADD COLUMN google_maps_url VARCHAR(500)"
+                )
             if "promo_headline" not in existing:
                 connection.exec_driver_sql(
                     "ALTER TABLE businesses ADD COLUMN promo_headline VARCHAR(200)"

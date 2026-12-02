@@ -741,6 +741,7 @@ def create_business(
         phone=payload.phone,
         email=str(payload.email).lower() if payload.email else None,
         website=payload.website,
+        google_maps_url=payload.google_maps_url,
         logo_url=payload.logo_url,
         category_id=payload.category_id,
         city_id=payload.city_id,
