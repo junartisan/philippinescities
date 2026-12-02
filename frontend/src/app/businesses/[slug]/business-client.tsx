@@ -2,21 +2,24 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   CalendarDays,
   CheckCircle2,
+  ChevronDown,
   ChevronRight,
   Clock3,
   Globe,
   ImageIcon,
   Mail,
   MapPin,
+  MessageSquare,
   Network,
   Newspaper,
   Pencil,
   Phone,
   ShieldCheck,
+  Sparkles,
   Store,
   Tag,
   Users,
@@ -42,6 +45,69 @@ import {
 } from "@/components/ui";
 import { formatDate } from "@/lib/utils";
 import type { Business, BusinessVerificationStatus } from "@/lib/types";
+
+function ActionMenu({
+  label,
+  children,
+}: {
+  label: string;
+  children: ReactNode;
+}) {
+  const ref = useRef<HTMLDetailsElement>(null);
+
+  useEffect(() => {
+    function handlePointerDown(event: PointerEvent) {
+      if (ref.current && !ref.current.contains(event.target as Node)) {
+        ref.current.open = false;
+      }
+    }
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape" && ref.current) ref.current.open = false;
+    }
+    document.addEventListener("pointerdown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, []);
+
+  return (
+    <details ref={ref} className="group relative">
+      <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-stone-50 [&::-webkit-details-marker]:hidden">
+        {label}
+        <ChevronDown className="h-4 w-4 transition-transform group-open:rotate-180" />
+      </summary>
+      <div className="absolute right-0 z-20 mt-2 w-56 rounded-xl border border-stone-200 bg-white p-1.5 shadow-lg">
+        {children}
+      </div>
+    </details>
+  );
+}
+
+function MenuLink({
+  href,
+  icon,
+  children,
+}: {
+  href: string;
+  icon: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <Link
+      href={href}
+      onClick={(event) => {
+        const details = event.currentTarget.closest("details");
+        if (details) details.open = false;
+      }}
+      className="flex items-center gap-2 rounded-lg px-2.5 py-2 text-sm text-slate-700 transition hover:bg-stone-100 hover:text-slate-900"
+    >
+      <span className="text-slate-400">{icon}</span>
+      {children}
+    </Link>
+  );
+}
 
 function roleLabel(role: Business["my_role"]) {
   if (role === "corporate_admin") return "Corporate admin";
@@ -237,15 +303,7 @@ export default function BusinessDetailPage() {
               ) : null}
             </div>
           </div>
-          <div className="flex shrink-0 flex-wrap gap-2">
-            {business.status === "approved" ? (
-              <a
-                href="#reviews"
-                className={buttonClass("secondary", "sm")}
-              >
-                Read reviews
-              </a>
-            ) : null}
+          <div className="flex shrink-0 flex-wrap items-start gap-2">
             {business.google_maps_url ? (
               <a
                 href={websiteHref(business.google_maps_url)}
@@ -257,41 +315,64 @@ export default function BusinessDetailPage() {
                 Directions
               </a>
             ) : null}
-            {canManage && business.status === "approved" ? (
-              <Link
-                href={`/dashboard/listings/${business.id}/articles`}
-                className={buttonClass("secondary", "sm")}
-              >
-                <Newspaper className="h-4 w-4" />
-                Manage updates
-              </Link>
-            ) : null}
-            {canManagePhotos ? (
-              <Link
-                href={`/dashboard/listings/${business.id}/photos`}
-                className={buttonClass("secondary", "sm")}
-              >
-                <ImageIcon className="h-4 w-4" />
-                Manage photos
-              </Link>
-            ) : null}
-            {canManageTeam ? (
-              <Link
-                href={`/dashboard/listings/${business.id}/team`}
-                className={buttonClass("secondary", "sm")}
-              >
-                <Users className="h-4 w-4" />
-                Manage team
-              </Link>
+            {canManage || canManagePhotos || canManageTeam ? (
+              <ActionMenu label="Manage">
+                {canManage ? (
+                  <MenuLink
+                    href={`/dashboard/listings/${business.id}/edit`}
+                    icon={<Pencil className="h-4 w-4" />}
+                  >
+                    Edit listing
+                  </MenuLink>
+                ) : null}
+                {business.status === "approved" ? (
+                  <MenuLink
+                    href="#reviews"
+                    icon={<MessageSquare className="h-4 w-4" />}
+                  >
+                    Read reviews
+                  </MenuLink>
+                ) : null}
+                {canManagePhotos ? (
+                  <MenuLink
+                    href={`/dashboard/listings/${business.id}/photos`}
+                    icon={<ImageIcon className="h-4 w-4" />}
+                  >
+                    Manage photos
+                  </MenuLink>
+                ) : null}
+                {canManageTeam ? (
+                  <MenuLink
+                    href={`/dashboard/listings/${business.id}/team`}
+                    icon={<Users className="h-4 w-4" />}
+                  >
+                    Manage team
+                  </MenuLink>
+                ) : null}
+              </ActionMenu>
             ) : null}
             {canManage ? (
-              <Link
-                href={`/dashboard/listings/${business.id}/edit`}
-                className={buttonClass("primary", "sm")}
+              <ActionMenu label="Subscription">
+                <MenuLink
+                  href={`/dashboard/listings/${business.id}/articles`}
+                  icon={<Newspaper className="h-4 w-4" />}
+                >
+                  Manage updates
+                </MenuLink>
+                <MenuLink
+                  href={`/dashboard/listings/${business.id}/featured`}
+                  icon={<Sparkles className="h-4 w-4" />}
+                >
+                  Featured listing
+                </MenuLink>
+              </ActionMenu>
+            ) : business.status === "approved" ? (
+              <a
+                href="#reviews"
+                className={buttonClass("secondary", "sm")}
               >
-                <Pencil className="h-4 w-4" />
-                Edit listing
-              </Link>
+                Read reviews
+              </a>
             ) : null}
           </div>
         </div>
