@@ -26,6 +26,18 @@ def ensure_schema(engine: Engine) -> None:
             connection.exec_driver_sql(
                 f"ALTER TABLE users ADD COLUMN email_verified_at {timestamp_type}"
             )
+        if "totp_secret_encrypted" not in existing:
+            connection.exec_driver_sql(
+                "ALTER TABLE users ADD COLUMN totp_secret_encrypted VARCHAR(500)"
+            )
+        if "totp_enabled_at" not in existing:
+            connection.exec_driver_sql(
+                f"ALTER TABLE users ADD COLUMN totp_enabled_at {timestamp_type}"
+            )
+        if "totp_recovery_codes" not in existing:
+            connection.exec_driver_sql(
+                "ALTER TABLE users ADD COLUMN totp_recovery_codes TEXT"
+            )
         connection.exec_driver_sql(
             "CREATE UNIQUE INDEX IF NOT EXISTS ix_users_google_id ON users (google_id)"
         )

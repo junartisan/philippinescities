@@ -29,11 +29,23 @@ interface RegisterResponse {
   email: string;
 }
 
+interface LoginApiResponse {
+  access_token?: string | null;
+  mfa_required?: boolean;
+  challenge_token?: string | null;
+}
+
+export interface LoginResult {
+  mfaRequired: boolean;
+  challengeToken?: string;
+}
+
 interface AuthContextValue {
   user: User | null;
   loading: boolean;
-  login: (email: string, password: string) => Promise<void>;
-  oauthLogin: (code: string) => Promise<void>;
+  login: (email: string, password: string) => Promise<LoginResult>;
+  oauthLogin: (code: string) => Promise<LoginResult>;
+  verifyTwoFactor: (challengeToken: string, code: string) => Promise<void>;
   register: (input: RegisterInput) => Promise<RegisterResponse>;
   logout: () => void;
   refreshUser: () => Promise<void>;
@@ -79,25 +91,54 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       window.removeEventListener("philippines-cities:unauthorized", handleUnauthorized);
   }, []);
 
-  const login = useCallback(async (email: string, password: string) => {
-    const token = await api<{ access_token: string }>("/api/auth/login", {
-      method: "POST",
-      form: { username: email, password },
-      auth: false,
-    });
-    setToken(token.access_token);
+  const finishLogin = useCallback(async (result: LoginApiResponse) => {
+    if (result.mfa_required && result.challenge_token) {
+      return {
+        mfaRequired: true,
+        challengeToken: result.challenge_token,
+      };
+    }
+    if (!result.access_token) {
+      throw new Error("Unable to complete sign-in. Please try again.");
+    }
+    setToken(result.access_token);
     const me = await api<User>("/api/auth/me");
     setUser(me);
     setLoading(false);
+    return { mfaRequired: false };
   }, []);
 
-  const oauthLogin = useCallback(async (code: string) => {
-    const token = await api<{ access_token: string }>("/api/auth/oauth/exchange", {
+  const login = useCallback(
+    async (email: string, password: string) => {
+      const result = await api<LoginApiResponse>("/api/auth/login", {
+        method: "POST",
+        form: { username: email, password },
+        auth: false,
+      });
+      return finishLogin(result);
+    },
+    [finishLogin],
+  );
+
+  const oauthLogin = useCallback(
+    async (code: string) => {
+      const result = await api<LoginApiResponse>("/api/auth/oauth/exchange", {
+        method: "POST",
+        body: { code },
+        auth: false,
+      });
+      return finishLogin(result);
+    },
+    [finishLogin],
+  );
+
+  const verifyTwoFactor = useCallback(async (challengeToken: string, code: string) => {
+    const result = await api<{ access_token: string }>("/api/auth/2fa/verify", {
       method: "POST",
-      body: { code },
+      body: { challenge_token: challengeToken, code },
       auth: false,
     });
-    setToken(token.access_token);
+    setToken(result.access_token);
     const me = await api<User>("/api/auth/me");
     setUser(me);
     setLoading(false);
@@ -126,12 +167,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       loading,
       login,
       oauthLogin,
+      verifyTwoFactor,
       register,
       logout,
       refreshUser,
       updateUser,
     }),
-    [user, loading, login, oauthLogin, register, logout, refreshUser, updateUser],
+    [
+      user,
+      loading,
+      login,
+      oauthLogin,
+      verifyTwoFactor,
+      register,
+      logout,
+      refreshUser,
+      updateUser,
+    ],
   );
 
   return <AuthContext value={value}>{children}</AuthContext>;

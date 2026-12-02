@@ -7,6 +7,7 @@ import { errorMessage } from "@/lib/api";
 import { useAuth } from "@/components/auth-provider";
 import { AuthShell } from "@/components/auth-shell";
 import { OAuthButtons } from "@/components/oauth-buttons";
+import { TwoFactorChallengeForm } from "@/components/two-factor-challenge-form";
 import {
   Alert,
   buttonClass,
@@ -24,6 +25,7 @@ export function LoginForm() {
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [challengeToken, setChallengeToken] = useState("");
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
@@ -36,12 +38,46 @@ export function LoginForm() {
     setError("");
     setSubmitting(true);
     try {
-      await login(email.trim(), password);
+      const result = await login(email.trim(), password);
+      if (result.mfaRequired && result.challengeToken) {
+        setChallengeToken(result.challengeToken);
+        setPassword("");
+        setSubmitting(false);
+        return;
+      }
       router.push(next);
     } catch (err) {
       setError(errorMessage(err));
       setSubmitting(false);
     }
+  }
+
+  if (challengeToken) {
+    return (
+      <AuthShell
+        title="Two-step verification"
+        subtitle="Confirm the sign-in with your authenticator app."
+        footer={
+          <p>
+            Lost your authenticator? Use a recovery code above or{" "}
+            <button
+              type="button"
+              onClick={() => setChallengeToken("")}
+              className="font-semibold text-emerald-700 hover:text-emerald-800"
+            >
+              start over
+            </button>
+            .
+          </p>
+        }
+      >
+        <TwoFactorChallengeForm
+          challengeToken={challengeToken}
+          onVerified={() => router.push(next)}
+          onCancel={() => setChallengeToken("")}
+        />
+      </AuthShell>
+    );
   }
 
   return (

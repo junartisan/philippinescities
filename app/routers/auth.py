@@ -28,12 +28,18 @@ from app.models import utcnow
 from app.schemas import (
     EmailVerificationRequest,
     ForgotPasswordRequest,
+    LoginResponse,
     OAuthExchangeRequest,
     OAuthProviders,
     RegisterResponse,
     ResendVerificationRequest,
     ResetPasswordRequest,
     Token,
+    TwoFactorCodeRequest,
+    TwoFactorDisableRequest,
+    TwoFactorEnableOut,
+    TwoFactorSetupOut,
+    TwoFactorVerifyRequest,
     UserOut,
     UserRegister,
     UserUpdate,
@@ -42,13 +48,35 @@ from app.security import (
     create_access_token,
     create_email_verification_token,
     create_password_reset_token,
+    create_two_factor_challenge_token,
     decode_email_verification_token,
     decode_password_reset_token,
+    decode_two_factor_challenge_token,
     hash_password,
     verify_password,
 )
+from app.two_factor import (
+    consume_recovery_code,
+    decrypt_totp_secret,
+    encode_recovery_codes,
+    encrypt_totp_secret,
+    generate_recovery_codes,
+    new_totp_secret,
+    provisioning_qr_data_url,
+    provisioning_uri,
+    verify_totp_code,
+)
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
+
+
+def _login_response(user: User) -> LoginResponse:
+    if user.two_factor_enabled:
+        return LoginResponse(
+            mfa_required=True,
+            challenge_token=create_two_factor_challenge_token(user.id),
+        )
+    return LoginResponse(access_token=create_access_token(str(user.id)))
 
 
 @router.post("/register", response_model=RegisterResponse, status_code=status.HTTP_201_CREATED)
@@ -93,7 +121,7 @@ def register(payload: UserRegister, db: Session = Depends(get_db)):
     )
 
 
-@router.post("/login", response_model=Token)
+@router.post("/login", response_model=LoginResponse)
 def login(
     form: OAuth2PasswordRequestForm = Depends(),
     db: Session = Depends(get_db),
@@ -112,7 +140,7 @@ def login(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Please confirm your email address before logging in.",
         )
-    return Token(access_token=create_access_token(str(user.id)))
+    return _login_response(user)
 
 
 @router.post("/verify-email")
@@ -143,6 +171,137 @@ def resend_verification(payload: ResendVerificationRequest, db: Session = Depend
             detail="Unable to send confirmation email. Please try again later.",
         )
     return {"message": "If an unconfirmed account exists, a confirmation email has been sent."}
+
+
+@router.post("/2fa/setup", response_model=TwoFactorSetupOut)
+def setup_two_factor(
+    user: User = Depends(get_current_active_user),
+    db: Session = Depends(get_db),
+):
+    if user.two_factor_enabled:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Two-step verification is already enabled",
+        )
+    secret = new_totp_secret()
+    uri = provisioning_uri(secret, user.email)
+    user.totp_secret_encrypted = encrypt_totp_secret(secret)
+    user.totp_enabled_at = None
+    user.totp_recovery_codes = None
+    db.add(user)
+    db.commit()
+    return TwoFactorSetupOut(
+        secret=secret,
+        otpauth_url=uri,
+        qr_data_url=provisioning_qr_data_url(uri),
+    )
+
+
+@router.post("/2fa/enable", response_model=TwoFactorEnableOut)
+def enable_two_factor(
+    payload: TwoFactorCodeRequest,
+    user: User = Depends(get_current_active_user),
+    db: Session = Depends(get_db),
+):
+    if user.two_factor_enabled:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Two-step verification is already enabled",
+        )
+    secret = decrypt_totp_secret(user.totp_secret_encrypted)
+    if not secret:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Start two-step verification setup first",
+        )
+    if not verify_totp_code(secret, payload.code):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="That authentication code is not valid. Try the current code from your app.",
+        )
+    recovery_codes = generate_recovery_codes()
+    user.totp_enabled_at = utcnow()
+    user.totp_recovery_codes = encode_recovery_codes(recovery_codes)
+    db.add(user)
+    db.commit()
+    return TwoFactorEnableOut(
+        message="Two-step verification enabled.",
+        recovery_codes=recovery_codes,
+    )
+
+
+@router.post("/2fa/disable")
+def disable_two_factor(
+    payload: TwoFactorDisableRequest,
+    user: User = Depends(get_current_active_user),
+    db: Session = Depends(get_db),
+):
+    if not user.two_factor_enabled:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Two-step verification is not enabled",
+        )
+    if not verify_password(payload.password, user.hashed_password):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Password is incorrect",
+        )
+    secret = decrypt_totp_secret(user.totp_secret_encrypted)
+    valid_code = bool(secret) and verify_totp_code(secret, payload.code)
+    if not valid_code:
+        valid_code, remaining_codes = consume_recovery_code(
+            user.totp_recovery_codes, payload.code
+        )
+        if valid_code:
+            user.totp_recovery_codes = remaining_codes
+    if not valid_code:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="That authentication code is not valid",
+        )
+    user.totp_secret_encrypted = None
+    user.totp_enabled_at = None
+    user.totp_recovery_codes = None
+    db.add(user)
+    db.commit()
+    return {"message": "Two-step verification disabled."}
+
+
+@router.post("/2fa/verify", response_model=Token)
+def verify_two_factor_login(
+    payload: TwoFactorVerifyRequest,
+    db: Session = Depends(get_db),
+):
+    user_id = decode_two_factor_challenge_token(payload.challenge_token)
+    user = db.get(User, user_id)
+    if user is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or expired verification code. Please log in again.",
+        )
+    if not user.is_active:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Inactive user account")
+    if not user.two_factor_enabled:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Two-step verification is not enabled. Please log in again.",
+        )
+    secret = decrypt_totp_secret(user.totp_secret_encrypted)
+    valid_code = bool(secret) and verify_totp_code(secret, payload.code)
+    if not valid_code:
+        valid_code, remaining_codes = consume_recovery_code(
+            user.totp_recovery_codes, payload.code
+        )
+        if valid_code:
+            user.totp_recovery_codes = remaining_codes
+            db.add(user)
+            db.commit()
+    if not valid_code:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid authentication code",
+        )
+    return Token(access_token=create_access_token(str(user.id)))
 
 
 @router.post("/forgot-password")
@@ -241,7 +400,7 @@ def oauth_callback(
     return _frontend_redirect(code=exchange_code, next=next_path)
 
 
-@router.post("/oauth/exchange", response_model=Token)
+@router.post("/oauth/exchange", response_model=LoginResponse)
 def oauth_exchange(
     payload: OAuthExchangeRequest,
     db: Session = Depends(get_db),
@@ -254,7 +413,7 @@ def oauth_exchange(
         )
     if not user.is_active:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Inactive user account")
-    return Token(access_token=create_access_token(str(user.id)))
+    return _login_response(user)
 
 
 @router.get("/me", response_model=UserOut)

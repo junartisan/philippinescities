@@ -67,6 +67,15 @@ class UserUpdate(BaseModel):
     password: str | None = Field(default=None, min_length=8, max_length=128)
 
 
+class AdminUserUpdate(BaseModel):
+    full_name: str | None = Field(default=None, min_length=2, max_length=120)
+    email: EmailStr | None = None
+    phone: str | None = Field(default=None, max_length=30)
+    avatar_url: str | None = Field(default=None, max_length=500)
+    is_active: bool | None = None
+    email_verified: bool | None = None
+
+
 class UserOut(ORMModel):
     id: int
     email: str
@@ -76,6 +85,8 @@ class UserOut(ORMModel):
     role: UserRole
     roles: list[UserRole]
     is_active: bool
+    email_verified_at: datetime | None = None
+    two_factor_enabled: bool = False
     created_at: datetime
 
     @model_validator(mode="after")
@@ -104,6 +115,38 @@ class RoleUpdate(BaseModel):
 class Token(BaseModel):
     access_token: str
     token_type: str = "bearer"
+
+
+class LoginResponse(BaseModel):
+    access_token: str | None = None
+    token_type: str = "bearer"
+    mfa_required: bool = False
+    challenge_token: str | None = None
+
+
+class TwoFactorCodeRequest(BaseModel):
+    code: str = Field(min_length=6, max_length=64)
+
+
+class TwoFactorSetupOut(BaseModel):
+    secret: str
+    otpauth_url: str
+    qr_data_url: str
+
+
+class TwoFactorEnableOut(BaseModel):
+    message: str
+    recovery_codes: list[str]
+
+
+class TwoFactorDisableRequest(BaseModel):
+    password: str = Field(min_length=8, max_length=128)
+    code: str = Field(min_length=6, max_length=64)
+
+
+class TwoFactorVerifyRequest(BaseModel):
+    challenge_token: str = Field(min_length=16, max_length=4096)
+    code: str = Field(min_length=6, max_length=64)
 
 
 class RegisterResponse(BaseModel):

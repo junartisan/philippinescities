@@ -7,6 +7,8 @@ import re
 import time
 from datetime import timedelta
 
+import pyotp
+
 from app.config import settings
 from app.database import SessionLocal
 from app.models import Business, User, utcnow
@@ -2327,6 +2329,102 @@ def test_forgot_and_reset_password(client, monkeypatch):
     assert new_login.status_code == 200, new_login.text
 
 
+def test_two_factor_authentication(client):
+    register(client, "twofactor@example.com", "Two Factor")
+    headers = login(client, "twofactor@example.com", "password123")
+
+    setup = client.post("/api/auth/2fa/setup", headers=headers)
+    assert setup.status_code == 200, setup.text
+    setup_data = setup.json()
+    secret = setup_data["secret"]
+    assert setup_data["otpauth_url"].startswith("otpauth://totp/")
+    assert setup_data["qr_data_url"].startswith("data:image/svg+xml;base64,")
+
+    code = pyotp.TOTP(secret).now()
+    enabled = client.post(
+        "/api/auth/2fa/enable", headers=headers, json={"code": code}
+    )
+    assert enabled.status_code == 200, enabled.text
+    recovery_codes = enabled.json()["recovery_codes"]
+    assert len(recovery_codes) == 8
+
+    me = client.get("/api/auth/me", headers=headers)
+    assert me.status_code == 200, me.text
+    assert me.json()["two_factor_enabled"] is True
+
+    duplicate_setup = client.post("/api/auth/2fa/setup", headers=headers)
+    assert duplicate_setup.status_code == 409
+
+    challenge = client.post(
+        "/api/auth/login",
+        data={"username": "twofactor@example.com", "password": "password123"},
+    )
+    assert challenge.status_code == 200, challenge.text
+    challenge_data = challenge.json()
+    assert challenge_data["mfa_required"] is True
+    assert challenge_data["access_token"] is None
+    challenge_token = challenge_data["challenge_token"]
+
+    invalid = client.post(
+        "/api/auth/2fa/verify",
+        json={"challenge_token": challenge_token, "code": "000000"},
+    )
+    assert invalid.status_code == 401
+
+    verified = client.post(
+        "/api/auth/2fa/verify",
+        json={
+            "challenge_token": challenge_token,
+            "code": pyotp.TOTP(secret).now(),
+        },
+    )
+    assert verified.status_code == 200, verified.text
+    two_factor_headers = {
+        "Authorization": f"Bearer {verified.json()['access_token']}"
+    }
+    assert client.get("/api/auth/me", headers=two_factor_headers).status_code == 200
+
+    recovery_challenge = client.post(
+        "/api/auth/login",
+        data={"username": "twofactor@example.com", "password": "password123"},
+    ).json()["challenge_token"]
+    recovery_login = client.post(
+        "/api/auth/2fa/verify",
+        json={
+            "challenge_token": recovery_challenge,
+            "code": recovery_codes[0],
+        },
+    )
+    assert recovery_login.status_code == 200, recovery_login.text
+
+    reused_challenge = client.post(
+        "/api/auth/login",
+        data={"username": "twofactor@example.com", "password": "password123"},
+    ).json()["challenge_token"]
+    reused = client.post(
+        "/api/auth/2fa/verify",
+        json={"challenge_token": reused_challenge, "code": recovery_codes[0]},
+    )
+    assert reused.status_code == 401
+
+    disabled = client.post(
+        "/api/auth/2fa/disable",
+        headers=two_factor_headers,
+        json={
+            "password": "password123",
+            "code": pyotp.TOTP(secret).now(),
+        },
+    )
+    assert disabled.status_code == 200, disabled.text
+
+    direct_login = client.post(
+        "/api/auth/login",
+        data={"username": "twofactor@example.com", "password": "password123"},
+    )
+    assert direct_login.status_code == 200, direct_login.text
+    assert direct_login.json()["access_token"]
+
+
 def test_business_brand_branch_invitations_and_permissions(client, monkeypatch):
     from app.routers import businesses as business_router
 
@@ -2544,3 +2642,95 @@ def test_business_brand_branch_invitations_and_permissions(client, monkeypatch):
 
     verified_brand = client.get(f"/api/businesses/{brand_id}").json()
     assert verified_brand["verification_status"] == "verified"
+
+
+def test_admin_user_profile_management(client):
+    admin_headers = login(client, "admin@example.com", "adminpassword")
+    admin_profile = client.get("/api/auth/me", headers=admin_headers).json()
+    target = register(client, "managed-user@example.com", "Managed User")
+    other = register(client, "managed-other@example.com", "Other User")
+
+    detail = client.get(f"/api/admin/users/{target['id']}", headers=admin_headers)
+    assert detail.status_code == 200, detail.text
+    assert detail.json()["full_name"] == "Managed User"
+    assert detail.json()["email_verified_at"] is not None
+    assert client.get(f"/api/admin/users/{target['id']}").status_code == 401
+
+    target_headers = login(client, "managed-user@example.com", "password123")
+    assert (
+        client.get(f"/api/admin/users/{target['id']}", headers=target_headers).status_code
+        == 403
+    )
+    category = client.get("/api/categories").json()[0]
+    city = client.get("/api/cities").json()[0]
+    owned_business = client.post(
+        "/api/businesses",
+        headers=target_headers,
+        json={
+            "name": "Managed User Business",
+            "description": "A listing owned by a user that will be deleted.",
+            "category_id": category["id"],
+            "city_id": city["id"],
+        },
+    )
+    assert owned_business.status_code == 201, owned_business.text
+
+    conflict = client.patch(
+        f"/api/admin/users/{target['id']}",
+        headers=admin_headers,
+        json={"email": other["email"]},
+    )
+    assert conflict.status_code == 409, conflict.text
+
+    changed_email = client.patch(
+        f"/api/admin/users/{target['id']}",
+        headers=admin_headers,
+        json={"email": "managed-updated@example.com"},
+    )
+    assert changed_email.status_code == 200, changed_email.text
+    assert changed_email.json()["email"] == "managed-updated@example.com"
+    assert changed_email.json()["email_verified_at"] is None
+
+    updated = client.patch(
+        f"/api/admin/users/{target['id']}",
+        headers=admin_headers,
+        json={
+            "full_name": "Managed User Updated",
+            "phone": "09170000000",
+            "avatar_url": "https://example.com/avatar.png",
+            "is_active": False,
+            "email_verified": True,
+        },
+    )
+    assert updated.status_code == 200, updated.text
+    updated_data = updated.json()
+    assert updated_data["full_name"] == "Managed User Updated"
+    assert updated_data["phone"] == "09170000000"
+    assert updated_data["avatar_url"] == "https://example.com/avatar.png"
+    assert updated_data["is_active"] is False
+    assert updated_data["email_verified_at"] is not None
+
+    self_deactivate = client.patch(
+        f"/api/admin/users/{admin_profile['id']}",
+        headers=admin_headers,
+        json={"is_active": False},
+    )
+    assert self_deactivate.status_code == 400
+
+    self_delete = client.delete(
+        f"/api/admin/users/{admin_profile['id']}", headers=admin_headers
+    )
+    assert self_delete.status_code == 400
+
+    deleted = client.delete(
+        f"/api/admin/users/{target['id']}", headers=admin_headers
+    )
+    assert deleted.status_code == 204, deleted.text
+    assert (
+        client.get(f"/api/admin/users/{target['id']}", headers=admin_headers).status_code
+        == 404
+    )
+    with SessionLocal() as db:
+        retained_business = db.get(Business, owned_business.json()["id"])
+        assert retained_business is not None
+        assert retained_business.owner_id is None

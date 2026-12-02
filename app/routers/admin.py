@@ -45,6 +45,7 @@ from app.roles import effective_roles, has_role, set_roles
 from app.schemas import (
     AdminReviewOut,
     AdminStats,
+    AdminUserUpdate,
     ArticleList,
     BusinessBrief,
     BusinessCreate,
@@ -1702,6 +1703,121 @@ def list_users(
             or_(User.role == role, User.role_assignments.any(UserRoleAssignment.role == role))
         )
     return db.scalars(stmt).all()
+
+
+@router.get("/users/{user_id}", response_model=UserOut)
+def get_user(
+    user_id: int,
+    _: User = Depends(get_current_admin),
+    db: Session = Depends(get_db),
+):
+    user = db.get(User, user_id)
+    if user is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
+    return user
+
+
+@router.patch("/users/{user_id}", response_model=UserOut)
+def update_user_profile(
+    user_id: int,
+    payload: AdminUserUpdate,
+    admin: User = Depends(get_current_admin),
+    db: Session = Depends(get_db),
+):
+    user = db.get(User, user_id)
+    if user is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
+
+    changes = payload.model_dump(exclude_unset=True)
+
+    if "full_name" in changes:
+        full_name = changes["full_name"]
+        if full_name is None or not full_name.strip():
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Full name is required",
+            )
+        user.full_name = full_name.strip()
+
+    if "email" in changes:
+        email_value = changes["email"]
+        if email_value is None:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Email is required",
+            )
+        email = str(email_value).strip().lower()
+        duplicate = db.scalar(
+            select(User.id).where(User.email == email, User.id != user.id)
+        )
+        if duplicate is not None:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="A user with that email already exists",
+            )
+        if email != user.email and "email_verified" not in changes:
+            user.email_verified_at = None
+        user.email = email
+
+    if "phone" in changes:
+        phone = changes["phone"]
+        user.phone = phone.strip() if phone and phone.strip() else None
+
+    if "avatar_url" in changes:
+        avatar_url = changes["avatar_url"]
+        user.avatar_url = (
+            avatar_url.strip() if avatar_url and avatar_url.strip() else None
+        )
+
+    if "is_active" in changes:
+        is_active = changes["is_active"]
+        if is_active is None:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Active status is required",
+            )
+        if user.id == admin.id and is_active is False:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="You cannot deactivate your own account",
+            )
+        user.is_active = is_active
+
+    if "email_verified" in changes:
+        email_verified = changes["email_verified"]
+        if email_verified is None:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Email verification status is required",
+            )
+        if email_verified:
+            user.email_verified_at = user.email_verified_at or utcnow()
+        else:
+            user.email_verified_at = None
+
+    db.add(user)
+    db.commit()
+    db.refresh(user)
+    return user
+
+
+@router.delete("/users/{user_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_user(
+    user_id: int,
+    admin: User = Depends(get_current_admin),
+    db: Session = Depends(get_db),
+):
+    user = db.get(User, user_id)
+    if user is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
+    if user.id == admin.id:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="You cannot delete your own account",
+        )
+    db.delete(user)
+    db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.patch("/users/{user_id}/role", response_model=UserOut)

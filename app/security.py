@@ -47,6 +47,40 @@ def decode_access_token(token: str) -> dict:
     return payload
 
 
+def create_two_factor_challenge_token(user_id: int) -> str:
+    now = datetime.now(timezone.utc)
+    expire = now + timedelta(minutes=settings.two_factor_challenge_expire_minutes)
+    payload = {
+        "sub": str(user_id),
+        "iat": now,
+        "exp": expire,
+        "purpose": "two_factor_challenge",
+    }
+    return jwt.encode(payload, settings.secret_key, algorithm=settings.algorithm)
+
+
+def decode_two_factor_challenge_token(token: str) -> int:
+    try:
+        payload = jwt.decode(token, settings.secret_key, algorithms=[settings.algorithm])
+    except jwt.PyJWTError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or expired verification code. Please log in again.",
+        ) from exc
+    if payload.get("purpose") != "two_factor_challenge":
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or expired verification code. Please log in again.",
+        )
+    try:
+        return int(payload["sub"])
+    except (KeyError, TypeError, ValueError) as exc:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or expired verification code. Please log in again.",
+        ) from exc
+
+
 def create_email_verification_token(user_id: int) -> str:
     now = datetime.now(timezone.utc)
     expire = now + timedelta(minutes=settings.email_verification_expire_minutes)

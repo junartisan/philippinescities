@@ -1,9 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { Search, Users } from "lucide-react";
+import { Eye, Search, Users } from "lucide-react";
 import { api, errorMessage } from "@/lib/api";
 import { useAuth } from "@/components/auth-provider";
+import { AdminUserDialog } from "@/components/admin-user-dialog";
 import {
   Alert,
   Avatar,
@@ -36,6 +37,7 @@ export default function AdminUsersPage() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busyId, setBusyId] = useState<number | null>(null);
+  const [profileUser, setProfileUser] = useState<User | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -99,6 +101,26 @@ export default function AdminUsersPage() {
       ? Array.from(new Set([...selected, role]))
       : selected.filter((current) => current !== role);
     void changeRoles(target, nextRoles);
+  }
+
+  function handleProfileUpdated(updated: User) {
+    setUsers((previous) =>
+      previous.map((user) => (user.id === updated.id ? updated : user)),
+    );
+    setProfileUser(updated);
+    if (currentUser?.id === updated.id) {
+      updateUser(updated);
+    }
+    setNotice(`${updated.full_name} updated.`);
+    setError("");
+  }
+
+  function handleProfileDeleted(userId: number) {
+    const deleted = profileUser;
+    setUsers((previous) => previous.filter((user) => user.id !== userId));
+    setProfileUser(null);
+    setNotice(`${deleted?.full_name ?? "User"} deleted.`);
+    setError("");
   }
 
   return (
@@ -194,12 +216,34 @@ export default function AdminUsersPage() {
                       );
                     })}
                   </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setProfileUser(user);
+                      setError("");
+                    }}
+                    className={buttonClass("secondary", "sm", "mt-3")}
+                  >
+                    <Eye className="h-4 w-4" />
+                    View profile
+                  </button>
                 </div>
               </li>
             );
           })}
         </ul>
       )}
+
+      {profileUser ? (
+        <AdminUserDialog
+          key={profileUser.id}
+          user={profileUser}
+          isSelf={currentUser?.id === profileUser.id}
+          onClose={() => setProfileUser(null)}
+          onUpdated={handleProfileUpdated}
+          onDeleted={handleProfileDeleted}
+        />
+      ) : null}
     </div>
   );
 }

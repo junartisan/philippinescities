@@ -17,6 +17,7 @@ import {
 import { api, errorMessage } from "@/lib/api";
 import { useAuth } from "@/components/auth-provider";
 import { hasRole } from "@/lib/roles";
+import { TwoFactorSettings } from "@/components/two-factor-settings";
 import {
   Alert,
   Avatar,
@@ -179,7 +180,7 @@ export default function DashboardPage() {
       </div>
 
       <div className="grid gap-6 lg:grid-cols-3">
-        <div className="lg:col-span-2">
+        <div className="space-y-6 lg:col-span-2">
           <section className="rounded-2xl border border-stone-200 bg-white p-6 shadow-sm">
             <h2 className="text-base font-semibold text-slate-900">
               Profile details
@@ -253,6 +254,8 @@ export default function DashboardPage() {
               </div>
             </form>
           </section>
+
+          <TwoFactorSettings />
         </div>
 
         <div className="space-y-4">

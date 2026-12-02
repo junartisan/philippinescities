@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { errorMessage } from "@/lib/api";
 import { useAuth } from "@/components/auth-provider";
 import { AuthShell } from "@/components/auth-shell";
+import { TwoFactorChallengeForm } from "@/components/two-factor-challenge-form";
 import {
   Alert,
   buttonClass,
@@ -41,6 +42,7 @@ function OAuthCallbackInner() {
   const providerError = searchParams.get("error");
   const next = safeNextPath(searchParams.get("next"));
   const [error, setError] = useState("");
+  const [challengeToken, setChallengeToken] = useState("");
 
   useEffect(() => {
     if (providerError) {
@@ -54,8 +56,13 @@ function OAuthCallbackInner() {
 
     let active = true;
     oauthLogin(code)
-      .then(() => {
-        if (active) router.replace(next);
+      .then((result) => {
+        if (!active) return;
+        if (result.mfaRequired && result.challengeToken) {
+          setChallengeToken(result.challengeToken);
+          return;
+        }
+        router.replace(next);
       })
       .catch((err) => {
         if (active) setError(errorMessage(err));
@@ -66,6 +73,29 @@ function OAuthCallbackInner() {
   }, [code, providerError, next, oauthLogin, router]);
 
   const loginHref = `/login?next=${encodeURIComponent(next)}`;
+
+  if (challengeToken) {
+    return (
+      <AuthShell
+        title="Two-step verification"
+        subtitle="Confirm the sign-in with your authenticator app."
+        footer={
+          <Link
+            href={loginHref}
+            className="font-semibold text-emerald-700 hover:text-emerald-800"
+          >
+            Use a different account
+          </Link>
+        }
+      >
+        <TwoFactorChallengeForm
+          challengeToken={challengeToken}
+          onVerified={() => router.replace(next)}
+          onCancel={() => router.replace(loginHref)}
+        />
+      </AuthShell>
+    );
+  }
 
   return (
     <AuthShell
