@@ -22,6 +22,7 @@ interface RegisterInput {
   password: string;
   full_name: string;
   phone?: string;
+  turnstile_token?: string;
 }
 
 interface RegisterResponse {

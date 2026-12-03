@@ -7,6 +7,7 @@ import { errorMessage } from "@/lib/api";
 import { useAuth } from "@/components/auth-provider";
 import { AuthShell } from "@/components/auth-shell";
 import { OAuthButtons } from "@/components/oauth-buttons";
+import { TurnstileWidget } from "@/components/turnstile-widget";
 import {
   Alert,
   buttonClass,
@@ -15,6 +16,8 @@ import {
   Spinner,
 } from "@/components/ui";
 import { safeNextPath } from "@/lib/utils";
+
+const turnstileSiteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
 
 export function RegisterForm() {
   const router = useRouter();
@@ -30,6 +33,8 @@ export function RegisterForm() {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [turnstileToken, setTurnstileToken] = useState("");
+  const [turnstileReset, setTurnstileReset] = useState(0);
 
   useEffect(() => {
     if (user) router.replace(next);
@@ -47,6 +52,10 @@ export function RegisterForm() {
       setError("Passwords do not match.");
       return;
     }
+    if (turnstileSiteKey && !turnstileToken) {
+      setError("Please complete the verification challenge.");
+      return;
+    }
     setSubmitting(true);
     try {
       const result = await register({
@@ -54,6 +63,7 @@ export function RegisterForm() {
         email: email.trim(),
         phone: phone.trim() || undefined,
         password,
+        turnstile_token: turnstileToken || undefined,
       });
       setSuccess(result.message);
       setPassword("");
@@ -62,6 +72,8 @@ export function RegisterForm() {
       setError(errorMessage(err));
     } finally {
       setSubmitting(false);
+      setTurnstileToken("");
+      setTurnstileReset((value) => value + 1);
     }
   }
 
@@ -146,6 +158,10 @@ export function RegisterForm() {
             />
           </Field>
         </div>
+        <TurnstileWidget
+          onToken={setTurnstileToken}
+          resetSignal={turnstileReset}
+        />
         <button
           type="submit"
           className={buttonClass("primary", "md", "w-full")}

@@ -9,6 +9,7 @@ from sqlalchemy import (
     DateTime,
     Enum,
     ForeignKey,
+    Index,
     Integer,
     String,
     Table,
@@ -49,6 +50,20 @@ class UserRoleAssignment(Base):
     )
     role: Mapped[UserRole] = mapped_column(enum_column(UserRole), primary_key=True)
     user: Mapped["User"] = relationship(back_populates="role_assignments")
+
+
+class AuthRateLimit(Base):
+    __tablename__ = "auth_rate_limits"
+    __table_args__ = (
+        Index("ix_auth_rate_limits_scope_key_created", "scope", "key", "created_at"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    scope: Mapped[str] = mapped_column(String(40), nullable=False)
+    key: Mapped[str] = mapped_column(String(255), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, nullable=False, index=True
+    )
 
 
 class BusinessStatus(str, enum.Enum):

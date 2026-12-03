@@ -39,6 +39,19 @@ class Settings(BaseSettings):
     password_reset_expire_minutes: int = 60
     two_factor_challenge_expire_minutes: int = 10
 
+    turnstile_secret_key: str | None = None
+    auth_rate_limit_enabled: bool = True
+    auth_rate_limit_window_minutes: int = 60
+    auth_rate_limit_retention_hours: int = 24
+    auth_register_ip_limit: int = 5
+    auth_register_email_limit: int = 2
+    auth_login_ip_limit: int = 40
+    auth_login_email_limit: int = 12
+    auth_email_ip_limit: int = 10
+    auth_email_email_limit: int = 3
+    unverified_account_retention_hours: int = 48
+    unverified_cleanup_batch_size: int = 100
+
     stripe_secret_key: str | None = None
     stripe_webhook_secret: str | None = None
     stripe_price_id: str | None = None

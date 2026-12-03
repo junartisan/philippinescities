@@ -11,7 +11,7 @@ import pyotp
 
 from app.config import settings
 from app.database import SessionLocal
-from app.models import Business, User, utcnow
+from app.models import AuthRateLimit, Business, User, utcnow
 from app.seed import seed_directory
 
 
@@ -2327,6 +2327,90 @@ def test_forgot_and_reset_password(client, monkeypatch):
     assert old_login.status_code == 401
     new_login = client.post("/api/auth/login", data={"username": "reset-me@example.com", "password": "newpassword123"})
     assert new_login.status_code == 200, new_login.text
+
+
+def test_registration_rejects_disposable_email(client):
+    response = client.post(
+        "/api/auth/register",
+        json={
+            "email": "spam@mailinator.com",
+            "password": "password123",
+            "full_name": "Spam User",
+        },
+    )
+    assert response.status_code == 400, response.text
+    assert "permanent email" in response.json()["detail"]
+
+
+def test_registration_requires_turnstile_when_configured(client, monkeypatch):
+    monkeypatch.setattr(settings, "turnstile_secret_key", "turnstile-test-secret")
+    response = client.post(
+        "/api/auth/register",
+        json={
+            "email": "challenge@example.com",
+            "password": "password123",
+            "full_name": "Challenge User",
+        },
+    )
+    assert response.status_code == 400, response.text
+    assert "verification challenge" in response.json()["detail"]
+
+
+def test_registration_rate_limit(client, monkeypatch):
+    with SessionLocal() as db:
+        db.query(AuthRateLimit).delete()
+        db.commit()
+    monkeypatch.setattr(settings, "auth_rate_limit_enabled", True)
+    monkeypatch.setattr(settings, "auth_register_ip_limit", 2)
+    monkeypatch.setattr(settings, "auth_register_email_limit", 10)
+    for index in range(2):
+        response = client.post(
+            "/api/auth/register",
+            json={
+                "email": f"rate-limit-{index}@example.com",
+                "password": "password123",
+                "full_name": f"Rate Limit {index}",
+            },
+        )
+        assert response.status_code == 201, response.text
+    blocked = client.post(
+        "/api/auth/register",
+        json={
+            "email": "rate-limit-3@example.com",
+            "password": "password123",
+            "full_name": "Rate Limit 3",
+        },
+    )
+    assert blocked.status_code == 429, blocked.text
+    assert blocked.headers["retry-after"]
+
+
+def test_registration_cleans_up_stale_unverified_users(client):
+    with SessionLocal() as db:
+        stale = User(
+            email="stale-unverified@example.com",
+            hashed_password="unused-hash",
+            full_name="Stale Unverified",
+            created_at=utcnow() - timedelta(hours=72),
+        )
+        db.add(stale)
+        db.commit()
+    response = client.post(
+        "/api/auth/register",
+        json={
+            "email": "cleanup-trigger@example.com",
+            "password": "password123",
+            "full_name": "Cleanup Trigger",
+        },
+    )
+    assert response.status_code == 201, response.text
+    with SessionLocal() as db:
+        assert (
+            db.query(User)
+            .filter(User.email == "stale-unverified@example.com")
+            .first()
+            is None
+        )
 
 
 def test_two_factor_authentication(client):

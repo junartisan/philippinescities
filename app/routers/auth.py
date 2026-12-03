@@ -1,11 +1,16 @@
 from urllib.parse import urlencode
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from fastapi.responses import RedirectResponse
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.auth_guard import (
+    guard_email_request,
+    guard_login,
+    guard_registration,
+)
 from app.config import settings
 from app.database import get_db
 from app.deps import get_current_active_user
@@ -80,8 +85,13 @@ def _login_response(user: User) -> LoginResponse:
 
 
 @router.post("/register", response_model=RegisterResponse, status_code=status.HTTP_201_CREATED)
-def register(payload: UserRegister, db: Session = Depends(get_db)):
+def register(
+    payload: UserRegister,
+    request: Request,
+    db: Session = Depends(get_db),
+):
     email = payload.email.strip().lower()
+    guard_registration(db, request, email, payload.turnstile_token)
     if db.scalar(select(User.id).where(User.email == email)) is not None:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Email is already registered")
 
@@ -123,10 +133,13 @@ def register(payload: UserRegister, db: Session = Depends(get_db)):
 
 @router.post("/login", response_model=LoginResponse)
 def login(
+    request: Request,
     form: OAuth2PasswordRequestForm = Depends(),
     db: Session = Depends(get_db),
 ):
-    user = db.scalar(select(User).where(User.email == form.username.strip().lower()))
+    email = form.username.strip().lower()
+    guard_login(db, request, email)
+    user = db.scalar(select(User).where(User.email == email))
     if user is None or not verify_password(form.password, user.hashed_password):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -157,8 +170,13 @@ def verify_email(payload: EmailVerificationRequest, db: Session = Depends(get_db
 
 
 @router.post("/resend-verification")
-def resend_verification(payload: ResendVerificationRequest, db: Session = Depends(get_db)):
+def resend_verification(
+    payload: ResendVerificationRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+):
     email = payload.email.strip().lower()
+    guard_email_request(db, request, email, "resend-verification")
     user = db.scalar(select(User).where(User.email == email))
     if user is None or user.email_verified_at is not None or not user.is_active:
         return {"message": "If an unconfirmed account exists, a confirmation email has been sent."}
@@ -305,8 +323,13 @@ def verify_two_factor_login(
 
 
 @router.post("/forgot-password")
-def forgot_password(payload: ForgotPasswordRequest, db: Session = Depends(get_db)):
+def forgot_password(
+    payload: ForgotPasswordRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+):
     email = payload.email.strip().lower()
+    guard_email_request(db, request, email, "forgot-password")
     user = db.scalar(select(User).where(User.email == email))
     generic = {"message": "If an account exists for that email, a password reset link has been sent."}
     if user is None or not user.is_active:
