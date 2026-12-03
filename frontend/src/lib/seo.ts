@@ -19,6 +19,8 @@ type PageSeo = {
   section?: string;
   tags?: string[];
   keywords?: string[];
+  index?: boolean;
+  follow?: boolean;
 };
 
 export function absoluteUrl(path: string): string {
@@ -58,6 +60,8 @@ export function buildMetadata({
   section,
   tags = [],
   keywords: extraKeywords = [],
+  index = true,
+  follow = true,
 }: PageSeo): Metadata {
   const url = absoluteUrl(path);
   const images = image ? [imageUrl(image)] : undefined;
@@ -103,21 +107,34 @@ export function buildMetadata({
       images,
     },
     robots: {
-      index: true,
-      follow: true,
-      nocache: false,
+      index,
+      follow,
+      nocache: !index,
       googleBot: {
-        index: true,
-        follow: true,
-        noimageindex: false,
+        index,
+        follow,
+        noimageindex: !index,
         "max-video-preview": -1,
         "max-image-preview": "large",
         "max-snippet": -1,
       },
     },
     other: {
-      "ai-crawlers": "index, follow",
+      "ai-crawlers": `${index ? "index" : "noindex"}, ${follow ? "follow" : "nofollow"}`,
     },
+  };
+}
+
+export function privateMetadata(title: string, path: string): Metadata {
+  return {
+    ...buildMetadata({
+      title,
+      description: title,
+      path,
+      index: false,
+      follow: false,
+    }),
+    referrer: "no-referrer",
   };
 }
 

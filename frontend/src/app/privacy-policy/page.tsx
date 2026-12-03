@@ -1,11 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { buildMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildMetadata({
   title: "Privacy Policy",
   description:
     "Privacy Policy for Philippines Cities, describing how personal information is collected, used, and protected in accordance with Philippine law.",
-};
+  path: "/privacy-policy",
+  keywords: ["privacy policy", "data privacy", "Philippines"],
+});
 
 const EFFECTIVE_DATE = "November 24, 2026";
 

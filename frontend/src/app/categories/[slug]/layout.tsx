@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 import { DynamicMarker } from "@/components/dynamic-marker";
 import { StructuredData } from "@/components/structured-data";
@@ -35,13 +36,7 @@ export async function generateMetadata({ params }: MetadataProps): Promise<Metad
   const category = await loadCategory(slug);
   const path = seoPath(slug);
 
-  if (!category) {
-    return buildMetadata({
-      title: "Category not found",
-      description: "Browse business categories across the Philippines.",
-      path,
-    });
-  }
+  if (!category) notFound();
 
   const description =
     category.description ??
@@ -105,7 +100,11 @@ async function CategoryStructuredData({ params }: MetadataProps) {
   return <StructuredData data={[schema, breadcrumbs]} />;
 }
 
-export default function CategoryDetailLayout({ children, params }: Props) {
+export default async function CategoryDetailLayout({ children, params }: Props) {
+  const slug = await resolveSlug(params);
+  const category = await loadCategory(slug);
+  if (!category) notFound();
+
   return (
     <>
       <DynamicMarker />

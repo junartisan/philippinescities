@@ -23,12 +23,26 @@ export async function generateMetadata({ searchParams }: MetadataProps): Promise
   const description = city
     ? `Browse approved businesses in ${city.name} on Philippines Cities.`
     : "Browse trusted local businesses, hotels, restaurants, services, and shops across cities in the Philippines.";
+  const page = Number.parseInt(firstValue(params.page) ?? "1", 10);
+  const filtered =
+    Boolean(
+      firstValue(params.search) ||
+        firstValue(params.category_id) ||
+        firstValue(params.brand_id) ||
+        firstValue(params.page_size),
+    ) || (Number.isFinite(page) && page > 1);
+  const path =
+    cityId && !filtered
+      ? `/businesses?city_id=${encodeURIComponent(cityId)}`
+      : "/businesses";
 
   return buildMetadata({
     title,
     description,
-    path: cityId ? `/businesses?city_id=${encodeURIComponent(cityId)}` : "/businesses",
+    path,
     keywords: city ? [city.name, city.province ?? "", city.region ?? ""] : [],
+    index: !filtered,
+    follow: !filtered,
   });
 }
 

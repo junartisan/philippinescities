@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 import { DynamicMarker } from "@/components/dynamic-marker";
 import { StructuredData } from "@/components/structured-data";
@@ -33,13 +34,7 @@ export async function generateMetadata({ params }: MetadataProps): Promise<Metad
   const post = await loadPost(slug);
   const path = seoPath(slug);
 
-  if (!post) {
-    return buildMetadata({
-      title: "City post not found",
-      description: "Explore city guides and community stories from the Philippines.",
-      path,
-    });
-  }
+  if (!post) notFound();
 
   return buildMetadata({
     title: post.title,
@@ -128,7 +123,11 @@ async function PostStructuredData({ params }: MetadataProps) {
   return <StructuredData data={[schema, breadcrumbs]} />;
 }
 
-export default function BlogPostDetailLayout({ children, params }: Props) {
+export default async function BlogPostDetailLayout({ children, params }: Props) {
+  const slug = await resolveSlug(params);
+  const post = await loadPost(slug);
+  if (!post) notFound();
+
   return (
     <>
       <DynamicMarker />

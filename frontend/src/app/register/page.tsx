@@ -1,11 +1,10 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { PageLoader } from "@/components/ui";
+import { privateMetadata } from "@/lib/seo";
 import { RegisterForm } from "./register-form";
 
-export const metadata: Metadata = {
-  title: "Create an account",
-};
+export const metadata: Metadata = privateMetadata("Create an account", "/register");
 
 export default function RegisterPage() {
   return (

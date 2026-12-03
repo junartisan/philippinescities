@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 import { DynamicMarker } from "@/components/dynamic-marker";
 import { StructuredData } from "@/components/structured-data";
@@ -37,13 +38,7 @@ export async function generateMetadata({ params }: MetadataProps): Promise<Metad
   const business = await loadBusiness(slug);
   const path = seoPath(slug);
 
-  if (!business) {
-    return buildMetadata({
-      title: "Business not found",
-      description: "Browse the Philippines Cities business directory.",
-      path,
-    });
-  }
+  if (!business) notFound();
 
   const location = [business.city.name, business.city.province]
     .filter(Boolean)
@@ -123,7 +118,11 @@ async function BusinessStructuredData({ params }: MetadataProps) {
   return <StructuredData data={[schema, breadcrumbs]} />;
 }
 
-export default function BusinessDetailLayout({ children, params }: Props) {
+export default async function BusinessDetailLayout({ children, params }: Props) {
+  const slug = await resolveSlug(params);
+  const business = await loadBusiness(slug);
+  if (!business) notFound();
+
   return (
     <>
       <DynamicMarker />
