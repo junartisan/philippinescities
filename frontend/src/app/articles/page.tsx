@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { PageLoader } from "@/components/ui";
-import { buildMetadata } from "@/lib/seo";
+import { buildMetadata, fetchSeoData } from "@/lib/seo";
+import type { ArticleList } from "@/lib/types";
 import { ArticlesClient } from "./articles-client";
 
 type MetadataProps = {
@@ -34,10 +35,26 @@ export async function generateMetadata({ searchParams }: MetadataProps): Promise
   });
 }
 
-export default function ArticlesPage() {
+export default async function ArticlesPage({ searchParams }: MetadataProps) {
+  const params = await searchParams;
+  const filters = new URLSearchParams();
+  const search = firstValue(params.search);
+  const type = firstValue(params.type);
+  const businessId = firstValue(params.business_id);
+  const page = Math.max(1, Number.parseInt(firstValue(params.page) ?? "1", 10) || 1);
+  if (search) filters.set("search", search);
+  if (type) filters.set("type", type);
+  if (businessId) filters.set("business_id", businessId);
+  filters.set("page", String(page));
+  filters.set("page_size", "6");
+
+  const articleList = await fetchSeoData<ArticleList>(
+    `/api/articles?${filters.toString()}`,
+  );
+
   return (
     <Suspense fallback={<PageLoader label="Loading updates…" />}>
-      <ArticlesClient />
+      <ArticlesClient initialArticleList={articleList} />
     </Suspense>
   );
 }

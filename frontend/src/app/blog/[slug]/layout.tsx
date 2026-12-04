@@ -67,10 +67,15 @@ async function PostStructuredData({ params }: MetadataProps) {
     datePublished: post.published_at,
     dateModified: post.updated_at,
     inLanguage: "en-PH",
-    author: {
-      "@type": "Organization",
-      name: post.author?.full_name || "Philippines Cities editorial desk",
-    },
+    author: post.author
+      ? {
+          "@type": "Person",
+          name: post.author.full_name,
+        }
+      : {
+          "@type": "Organization",
+          name: "Philippines Cities editorial desk",
+        },
     publisher: {
       "@type": "Organization",
       name: "Philippines Cities",

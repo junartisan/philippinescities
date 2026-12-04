@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { ArrowRight, ChevronRight, MapPin, Shapes } from "lucide-react";
 import { api, errorMessage } from "@/lib/api";
 import { AdSlot } from "@/components/adsense";
@@ -17,18 +17,44 @@ import {
 } from "@/components/ui";
 import type { Business, BusinessList, Category } from "@/lib/types";
 
-export default function CategoryDetailPage() {
+type CategoryClientProps = {
+  initialCategory?: Category;
+  initialBusinesses?: Business[];
+  initialCategories?: Category[];
+};
+
+export default function CategoryDetailPage({
+  initialCategory,
+  initialBusinesses = [],
+  initialCategories = [],
+}: CategoryClientProps) {
   const params = useParams<{ slug: string }>();
   const slug = params.slug;
-  const [category, setCategory] = useState<Category | null>(null);
-  const [parent, setParent] = useState<Category | null>(null);
-  const [children, setChildren] = useState<Category[]>([]);
-  const [businesses, setBusinesses] = useState<Business[]>([]);
-  const [loading, setLoading] = useState(true);
+  const hasInitial = useRef(Boolean(initialCategory));
+  const [category, setCategory] = useState<Category | null>(
+    initialCategory ?? null,
+  );
+  const [parent, setParent] = useState<Category | null>(
+    initialCategory?.parent_id
+      ? initialCategories.find((item) => item.id === initialCategory.parent_id) ??
+          null
+      : null,
+  );
+  const [children, setChildren] = useState<Category[]>(
+    initialCategory
+      ? initialCategories.filter((item) => item.parent_id === initialCategory.id)
+      : [],
+  );
+  const [businesses, setBusinesses] = useState<Business[]>(initialBusinesses);
+  const [loading, setLoading] = useState(!initialCategory);
   const [error, setError] = useState("");
 
   useEffect(() => {
     if (!slug) return;
+    if (hasInitial.current) {
+      hasInitial.current = false;
+      return;
+    }
     let active = true;
     setLoading(true);
 

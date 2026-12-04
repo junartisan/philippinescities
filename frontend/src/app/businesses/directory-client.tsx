@@ -4,6 +4,7 @@ import Link from "next/link";
 import {
   Fragment,
   useEffect,
+  useRef,
   useState,
   type FormEvent,
   type MouseEvent,
@@ -35,8 +36,20 @@ interface Filters {
 
 const PAGE_SIZE = 9;
 
-export function DirectoryClient() {
+type DirectoryClientProps = {
+  initialBusinessList?: BusinessList | null;
+  initialCategories?: Category[];
+  initialCities?: City[];
+};
+
+export function DirectoryClient({
+  initialBusinessList,
+  initialCategories = [],
+  initialCities = [],
+}: DirectoryClientProps) {
   const searchParams = useSearchParams();
+  const hasInitialOptions = useRef(Boolean(initialCategories.length || initialCities.length));
+  const hasInitialData = useRef(Boolean(initialBusinessList));
   const [filters, setFilters] = useState<Filters>(() => ({
     search: searchParams.get("search") ?? "",
     categoryId: searchParams.get("category_id") ?? "",
@@ -44,13 +57,19 @@ export function DirectoryClient() {
     page: Math.max(1, Number(searchParams.get("page") ?? "1") || 1),
   }));
   const [searchInput, setSearchInput] = useState(filters.search);
-  const [categories, setCategories] = useState<Category[]>([]);
-  const [cities, setCities] = useState<City[]>([]);
-  const [data, setData] = useState<BusinessList | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [categories, setCategories] = useState<Category[]>(initialCategories);
+  const [cities, setCities] = useState<City[]>(initialCities);
+  const [data, setData] = useState<BusinessList | null>(
+    initialBusinessList ?? null,
+  );
+  const [loading, setLoading] = useState(!initialBusinessList);
   const [error, setError] = useState("");
 
   useEffect(() => {
+    if (hasInitialOptions.current) {
+      hasInitialOptions.current = false;
+      return;
+    }
     let active = true;
     async function loadOptions() {
       try {
@@ -80,6 +99,12 @@ export function DirectoryClient() {
     params.set("page", String(filters.page));
     params.set("page_size", String(PAGE_SIZE));
     window.history.replaceState(null, "", `/businesses?${params.toString()}`);
+
+    if (hasInitialData.current) {
+      hasInitialData.current = false;
+      setLoading(false);
+      return;
+    }
 
     setLoading(true);
     setError("");

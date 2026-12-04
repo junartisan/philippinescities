@@ -1,15 +1,22 @@
-import { Suspense } from "react";
-import { DynamicMarker } from "@/components/dynamic-marker";
-import { PageLoader } from "@/components/ui";
+import { notFound } from "next/navigation";
+import { fetchSeoData } from "@/lib/seo";
+import type { BlogCategory, CityPost } from "@/lib/types";
 import BlogPostClient from "./blog-post-client";
 
-export default function CityPostDetailPage() {
+type Props = {
+  params: Promise<{ slug: string }>;
+};
+
+export default async function CityPostDetailPage({ params }: Props) {
+  const { slug } = await params;
+  const [post, categories] = await Promise.all([
+    fetchSeoData<CityPost>(`/api/city-posts/${encodeURIComponent(slug)}`),
+    fetchSeoData<BlogCategory[]>("/api/blog-categories"),
+  ]);
+
+  if (!post) notFound();
+
   return (
-    <>
-      <DynamicMarker />
-      <Suspense fallback={<PageLoader label="Loading post…" />}>
-        <BlogPostClient />
-      </Suspense>
-    </>
+    <BlogPostClient initialPost={post} initialCategories={categories ?? []} />
   );
 }

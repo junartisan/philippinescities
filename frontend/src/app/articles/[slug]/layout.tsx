@@ -67,10 +67,16 @@ async function ArticleStructuredData({ params }: MetadataProps) {
     datePublished: article.published_at,
     dateModified: article.updated_at,
     inLanguage: "en-PH",
-    author: {
-      "@type": "Organization",
-      name: article.author?.full_name || article.business.name,
-    },
+    author: article.author
+      ? {
+          "@type": "Person",
+          name: article.author.full_name,
+        }
+      : {
+          "@type": "Organization",
+          name: article.business.name,
+          url: absoluteUrl(`/businesses/${article.business.slug}`),
+        },
     publisher: {
       "@type": "Organization",
       name: "Philippines Cities",

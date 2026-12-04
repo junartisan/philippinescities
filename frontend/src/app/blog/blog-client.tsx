@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useSearchParams } from "next/navigation";
 import { MapPin, Newspaper, PenLine, RotateCcw, Search } from "lucide-react";
 import { api, errorMessage } from "@/lib/api";
@@ -12,7 +12,6 @@ import {
   buttonClass,
   EmptyState,
   inputClass,
-  Pagination,
   selectClass,
   Spinner,
 } from "@/components/ui";
@@ -30,10 +29,22 @@ interface Filters {
 
 const PAGE_SIZE = 6;
 
-export function BlogClient() {
+type BlogClientProps = {
+  initialPostList?: CityPostList | null;
+  initialCities?: City[];
+  initialCategories?: BlogCategory[];
+};
+
+export function BlogClient({
+  initialPostList,
+  initialCities = [],
+  initialCategories = [],
+}: BlogClientProps) {
   const searchParams = useSearchParams();
-  const [cities, setCities] = useState<City[]>([]);
-  const [categories, setCategories] = useState<BlogCategory[]>([]);
+  const hasInitialOptions = useRef(Boolean(initialCities.length || initialCategories.length));
+  const hasInitialData = useRef(Boolean(initialPostList));
+  const [cities, setCities] = useState<City[]>(initialCities);
+  const [categories, setCategories] = useState<BlogCategory[]>(initialCategories);
   const [filters, setFilters] = useState<Filters>(() => ({
     search: searchParams.get("search") ?? "",
     cityId: searchParams.get("city_id") ?? "",
@@ -42,12 +53,16 @@ export function BlogClient() {
     page: Math.max(1, Number(searchParams.get("page") ?? "1") || 1),
   }));
   const [searchInput, setSearchInput] = useState(filters.search);
-  const [data, setData] = useState<CityPostList | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [data, setData] = useState<CityPostList | null>(initialPostList ?? null);
+  const [loading, setLoading] = useState(!initialPostList);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => {
+    if (hasInitialOptions.current) {
+      hasInitialOptions.current = false;
+      return;
+    }
     let active = true;
     Promise.all([
       api<City[]>("/api/cities"),
@@ -86,6 +101,12 @@ export function BlogClient() {
       "",
       `/blog${filters.page > 1 || filters.search || filters.cityId || filters.categoryId || filters.type ? `?${params.toString()}` : ""}`,
     );
+
+    if (hasInitialData.current) {
+      hasInitialData.current = false;
+      setLoading(false);
+      return;
+    }
 
     if (isFirstPage) setLoading(true);
     else setLoadingMore(true);

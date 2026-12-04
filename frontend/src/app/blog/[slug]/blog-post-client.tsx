@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { Fragment, useEffect, useState, type FormEvent } from "react";
+import { Fragment, useEffect, useRef, useState, type FormEvent } from "react";
 import {
   CalendarDays,
   ChevronRight,
@@ -33,19 +33,34 @@ import { CITY_POST_TYPE_LABELS, cityPostTypeTone } from "@/lib/blog";
 import { formatDate, formatDateTime, isRichText } from "@/lib/utils";
 import type { BlogCategory, CityPost } from "@/lib/types";
 
-export default function CityPostDetailPage() {
+type BlogPostClientProps = {
+  initialPost?: CityPost;
+  initialCategories?: BlogCategory[];
+};
+
+export default function CityPostDetailPage({
+  initialPost,
+  initialCategories = [],
+}: BlogPostClientProps) {
   const params = useParams<{ slug: string }>();
   const slug = params.slug;
   const router = useRouter();
   const { user } = useAuth();
-  const [post, setPost] = useState<CityPost | null>(null);
-  const [categories, setCategories] = useState<BlogCategory[]>([]);
+  const hasInitialPost = useRef(Boolean(initialPost));
+  const hasInitialCategories = useRef(Boolean(initialCategories));
+  const [post, setPost] = useState<CityPost | null>(initialPost ?? null);
+  const [categories, setCategories] =
+    useState<BlogCategory[]>(initialCategories);
   const [search, setSearch] = useState("");
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!initialPost);
   const [error, setError] = useState("");
 
   useEffect(() => {
     if (!slug) return;
+    if (hasInitialPost.current) {
+      hasInitialPost.current = false;
+      return;
+    }
     let active = true;
     setLoading(true);
     api<CityPost>(`/api/city-posts/${encodeURIComponent(slug)}`)
@@ -67,6 +82,10 @@ export default function CityPostDetailPage() {
   }, [slug]);
 
   useEffect(() => {
+    if (hasInitialCategories.current) {
+      hasInitialCategories.current = false;
+      return;
+    }
     let active = true;
     api<BlogCategory[]>("/api/blog-categories")
       .then((data) => {

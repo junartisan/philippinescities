@@ -11,7 +11,15 @@ import pyotp
 
 from app.config import settings
 from app.database import SessionLocal
-from app.models import AuthRateLimit, Business, User, utcnow
+from app.models import (
+    AuthRateLimit,
+    Business,
+    City,
+    CityPost,
+    CityPostReviewStatus,
+    User,
+    utcnow,
+)
 from app.seed import seed_directory
 
 
@@ -61,6 +69,45 @@ def test_slug_lookup_endpoints(client):
     aliased = client.get(f"/api/cities/slug/{city_alias}")
     assert aliased.status_code == 200, aliased.text
     assert aliased.json()["id"] == city["id"]
+
+
+def test_redirect_resolver_maps_legacy_paths(client):
+    city = client.get("/api/cities").json()[0]
+    blog_category = client.get("/api/blog-categories").json()[0]
+    with SessionLocal() as db:
+        db.add(
+            CityPost(
+                city_id=city["id"],
+                blog_category_id=blog_category["id"],
+                title="Redirect Resolver Test",
+                slug="redirect-resolver-test",
+                body="<p>Legacy URL test.</p>",
+                source_url="https://philippinescities.com/legacy-redirect-test/",
+                is_published=True,
+                review_status=CityPostReviewStatus.approved,
+            )
+        )
+        db.commit()
+
+    post_response = client.get(
+        "/api/redirects/resolve",
+        params={"path": "/legacy-redirect-test/"},
+    )
+    assert post_response.status_code == 200
+    assert post_response.json()["path"] == "/blog/redirect-resolver-test"
+
+    alias = re.sub(r"[^a-z0-9]", "", city["name"].lower())
+    city_response = client.get(
+        "/api/redirects/resolve",
+        params={"path": f"/{alias}/"},
+    )
+    assert city_response.status_code == 200
+    assert city_response.json()["path"] == f"/cities/{city['slug']}"
+
+    with SessionLocal() as db:
+        post = db.query(CityPost).filter(CityPost.slug == "redirect-resolver-test").one()
+        db.delete(post)
+        db.commit()
 
 
 def test_category_hierarchy(client):

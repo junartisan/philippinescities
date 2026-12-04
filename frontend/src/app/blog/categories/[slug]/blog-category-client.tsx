@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, Newspaper } from "lucide-react";
 import { api, errorMessage } from "@/lib/api";
 import { AdSlot } from "@/components/adsense";
@@ -15,16 +15,31 @@ import {
 } from "@/components/ui";
 import type { BlogCategory, CityPost, CityPostList } from "@/lib/types";
 
-export default function BlogCategoryDetailPage() {
+type BlogCategoryClientProps = {
+  initialCategory?: BlogCategory;
+  initialPosts?: CityPost[];
+};
+
+export default function BlogCategoryDetailPage({
+  initialCategory,
+  initialPosts = [],
+}: BlogCategoryClientProps) {
   const params = useParams<{ slug: string }>();
   const slug = params.slug;
-  const [category, setCategory] = useState<BlogCategory | null>(null);
-  const [posts, setPosts] = useState<CityPost[]>([]);
-  const [loading, setLoading] = useState(true);
+  const hasInitial = useRef(Boolean(initialCategory));
+  const [category, setCategory] = useState<BlogCategory | null>(
+    initialCategory ?? null,
+  );
+  const [posts, setPosts] = useState<CityPost[]>(initialPosts);
+  const [loading, setLoading] = useState(!initialCategory);
   const [error, setError] = useState("");
 
   useEffect(() => {
     if (!slug) return;
+    if (hasInitial.current) {
+      hasInitial.current = false;
+      return;
+    }
     let active = true;
     setLoading(true);
 

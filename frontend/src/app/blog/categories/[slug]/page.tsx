@@ -1,15 +1,28 @@
-import { Suspense } from "react";
-import { DynamicMarker } from "@/components/dynamic-marker";
-import { PageLoader } from "@/components/ui";
+import { notFound } from "next/navigation";
+import { fetchSeoData } from "@/lib/seo";
+import type { BlogCategory, CityPostList } from "@/lib/types";
 import BlogCategoryClient from "./blog-category-client";
 
-export default function BlogCategoryDetailPage() {
+type Props = {
+  params: Promise<{ slug: string }>;
+};
+
+export default async function BlogCategoryDetailPage({ params }: Props) {
+  const { slug } = await params;
+  const category = await fetchSeoData<BlogCategory>(
+    `/api/blog-categories/slug/${encodeURIComponent(slug)}`,
+  );
+
+  if (!category) notFound();
+
+  const postList = await fetchSeoData<CityPostList>(
+    `/api/city-posts?blog_category_id=${category.id}&page_size=12`,
+  );
+
   return (
-    <>
-      <DynamicMarker />
-      <Suspense fallback={<PageLoader label="Loading category…" />}>
-        <BlogCategoryClient />
-      </Suspense>
-    </>
+    <BlogCategoryClient
+      initialCategory={category}
+      initialPosts={postList?.items ?? []}
+    />
   );
 }

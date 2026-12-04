@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { PageLoader } from "@/components/ui";
-import { buildMetadata } from "@/lib/seo";
+import { buildMetadata, fetchSeoData } from "@/lib/seo";
+import type { BlogCategory, City, CityPostList } from "@/lib/types";
 import { BlogClient } from "./blog-client";
 
 type MetadataProps = {
@@ -35,10 +36,34 @@ export async function generateMetadata({ searchParams }: MetadataProps): Promise
   });
 }
 
-export default function BlogPage() {
+export default async function BlogPage({ searchParams }: MetadataProps) {
+  const params = await searchParams;
+  const filters = new URLSearchParams();
+  const search = firstValue(params.search);
+  const cityId = firstValue(params.city_id);
+  const categoryId = firstValue(params.blog_category_id);
+  const type = firstValue(params.type);
+  const page = Math.max(1, Number.parseInt(firstValue(params.page) ?? "1", 10) || 1);
+  if (search) filters.set("search", search);
+  if (cityId) filters.set("city_id", cityId);
+  if (categoryId) filters.set("blog_category_id", categoryId);
+  if (type) filters.set("type", type);
+  filters.set("page", String(page));
+  filters.set("page_size", "6");
+
+  const [postList, cities, categories] = await Promise.all([
+    fetchSeoData<CityPostList>(`/api/city-posts?${filters.toString()}`),
+    fetchSeoData<City[]>("/api/cities"),
+    fetchSeoData<BlogCategory[]>("/api/blog-categories"),
+  ]);
+
   return (
     <Suspense fallback={<PageLoader label="Loading city blog…" />}>
-      <BlogClient />
+      <BlogClient
+        initialPostList={postList}
+        initialCities={cities ?? []}
+        initialCategories={categories ?? []}
+      />
     </Suspense>
   );
 }

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ChevronRight, MapPin, Newspaper, Search, Store } from "lucide-react";
 import { api, errorMessage } from "@/lib/api";
 import { AdSlot } from "@/components/adsense";
@@ -26,21 +26,39 @@ import type {
   CityPostList,
 } from "@/lib/types";
 
-export default function CityDetailPage() {
+type CityClientProps = {
+  initialCity?: City;
+  initialBusinesses?: Business[];
+  initialPosts?: CityPost[];
+  initialCategories?: Category[];
+};
+
+export default function CityDetailPage({
+  initialCity,
+  initialBusinesses = [],
+  initialPosts = [],
+  initialCategories = [],
+}: CityClientProps) {
   const params = useParams<{ slug: string }>();
   const router = useRouter();
   const slug = params.slug;
+  const hasInitial = useRef(Boolean(initialCity));
+  const hasInitialCategories = useRef(Boolean(initialCategories));
   const [searchInput, setSearchInput] = useState("");
   const [categoryId, setCategoryId] = useState("");
-  const [categories, setCategories] = useState<Category[]>([]);
-  const [city, setCity] = useState<City | null>(null);
-  const [businesses, setBusinesses] = useState<Business[]>([]);
-  const [posts, setPosts] = useState<CityPost[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [categories, setCategories] = useState<Category[]>(initialCategories);
+  const [city, setCity] = useState<City | null>(initialCity ?? null);
+  const [businesses, setBusinesses] = useState<Business[]>(initialBusinesses);
+  const [posts, setPosts] = useState<CityPost[]>(initialPosts);
+  const [loading, setLoading] = useState(!initialCity);
   const [error, setError] = useState("");
 
   useEffect(() => {
     if (!slug) return;
+    if (hasInitial.current) {
+      hasInitial.current = false;
+      return;
+    }
     let active = true;
     setLoading(true);
 
@@ -72,6 +90,10 @@ export default function CityDetailPage() {
   }, [slug]);
 
   useEffect(() => {
+    if (hasInitialCategories.current) {
+      hasInitialCategories.current = false;
+      return;
+    }
     let active = true;
     api<Category[]>("/api/categories")
       .then((data) => {

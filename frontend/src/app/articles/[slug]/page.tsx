@@ -1,15 +1,19 @@
-import { Suspense } from "react";
-import { DynamicMarker } from "@/components/dynamic-marker";
-import { PageLoader } from "@/components/ui";
+import { notFound } from "next/navigation";
+import { fetchSeoData } from "@/lib/seo";
+import type { Article } from "@/lib/types";
 import ArticleClient from "./article-client";
 
-export default function ArticleDetailPage() {
-  return (
-    <>
-      <DynamicMarker />
-      <Suspense fallback={<PageLoader label="Loading update…" />}>
-        <ArticleClient />
-      </Suspense>
-    </>
+type Props = {
+  params: Promise<{ slug: string }>;
+};
+
+export default async function ArticleDetailPage({ params }: Props) {
+  const { slug } = await params;
+  const article = await fetchSeoData<Article>(
+    `/api/articles/${encodeURIComponent(slug)}`,
   );
+
+  if (!article) notFound();
+
+  return <ArticleClient initialArticle={article} />;
 }

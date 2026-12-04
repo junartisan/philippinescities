@@ -32,10 +32,10 @@ async function loadCity(slug: string): Promise<City | null> {
 export async function generateMetadata({ params }: MetadataProps): Promise<Metadata> {
   const slug = await resolveSlug(params);
   const city = await loadCity(slug);
-  const path = seoPath(slug);
 
   if (!city) notFound();
 
+  const path = seoPath(city.slug);
   const label = [city.name, city.province].filter(Boolean).join(", ");
 
   return buildMetadata({
@@ -53,7 +53,7 @@ async function CityStructuredData({ params }: MetadataProps) {
   const city = await loadCity(slug);
   if (!city) return null;
 
-  const path = seoPath(slug);
+  const path = seoPath(city.slug);
   const label = [city.name, city.province].filter(Boolean).join(", ");
   const citySchema = {
     "@context": "https://schema.org",

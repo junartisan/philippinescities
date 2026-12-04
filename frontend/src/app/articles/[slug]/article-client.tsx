@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
   CalendarDays,
@@ -30,16 +30,27 @@ import { ARTICLE_TYPE_LABELS, articleTypeTone } from "@/lib/articles";
 import { formatDate, formatDateTime } from "@/lib/utils";
 import type { Article } from "@/lib/types";
 
-export default function ArticleDetailPage() {
+type ArticleClientProps = {
+  initialArticle?: Article;
+};
+
+export default function ArticleDetailPage({
+  initialArticle,
+}: ArticleClientProps) {
   const params = useParams<{ slug: string }>();
   const slug = params.slug;
   const { user } = useAuth();
-  const [article, setArticle] = useState<Article | null>(null);
-  const [loading, setLoading] = useState(true);
+  const hasInitial = useRef(Boolean(initialArticle));
+  const [article, setArticle] = useState<Article | null>(initialArticle ?? null);
+  const [loading, setLoading] = useState(!initialArticle);
   const [error, setError] = useState("");
 
   useEffect(() => {
     if (!slug) return;
+    if (hasInitial.current) {
+      hasInitial.current = false;
+      return;
+    }
     let active = true;
     setLoading(true);
     api<Article>(`/api/articles/${encodeURIComponent(slug)}`)

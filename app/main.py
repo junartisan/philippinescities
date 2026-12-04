@@ -22,6 +22,7 @@ from app.routers import (
     contributors,
     featured,
     invitations,
+    redirects,
     reviews,
     uploads,
 )
@@ -91,6 +92,7 @@ for router in (
     businesses,
     claims,
     invitations,
+    redirects,
     reviews,
     articles,
     blog_categories,

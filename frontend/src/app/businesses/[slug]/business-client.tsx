@@ -126,16 +126,29 @@ function websiteHref(value: string) {
   return /^https?:\/\//i.test(value) ? value : `https://${value}`;
 }
 
-export default function BusinessDetailPage() {
+type BusinessClientProps = {
+  initialBusiness?: Business;
+};
+
+export default function BusinessDetailPage({
+  initialBusiness,
+}: BusinessClientProps) {
   const params = useParams<{ slug: string }>();
   const slug = params.slug;
   const { user } = useAuth();
-  const [business, setBusiness] = useState<Business | null>(null);
-  const [loading, setLoading] = useState(true);
+  const hasInitial = useRef(Boolean(initialBusiness));
+  const [business, setBusiness] = useState<Business | null>(
+    initialBusiness ?? null,
+  );
+  const [loading, setLoading] = useState(!initialBusiness);
   const [error, setError] = useState("");
 
   useEffect(() => {
     if (!slug) return;
+    if (hasInitial.current) {
+      hasInitial.current = false;
+      return;
+    }
     let active = true;
     setLoading(true);
     api<Business>(`/api/businesses/slug/${encodeURIComponent(slug)}`)

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useSearchParams } from "next/navigation";
 import { Newspaper, RotateCcw, Search } from "lucide-react";
 import { api, errorMessage } from "@/lib/api";
@@ -27,8 +27,13 @@ interface Filters {
 
 const PAGE_SIZE = 6;
 
-export function ArticlesClient() {
+type ArticlesClientProps = {
+  initialArticleList?: ArticleList | null;
+};
+
+export function ArticlesClient({ initialArticleList }: ArticlesClientProps) {
   const searchParams = useSearchParams();
+  const hasInitialData = useRef(Boolean(initialArticleList));
   const [filters, setFilters] = useState<Filters>(() => ({
     search: searchParams.get("search") ?? "",
     type: searchParams.get("type") ?? "",
@@ -36,8 +41,10 @@ export function ArticlesClient() {
     page: Math.max(1, Number(searchParams.get("page") ?? "1") || 1),
   }));
   const [searchInput, setSearchInput] = useState(filters.search);
-  const [data, setData] = useState<ArticleList | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [data, setData] = useState<ArticleList | null>(
+    initialArticleList ?? null,
+  );
+  const [loading, setLoading] = useState(!initialArticleList);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState("");
 
@@ -56,6 +63,12 @@ export function ArticlesClient() {
       "",
       `/articles${filters.page > 1 || filters.search || filters.type || filters.businessId ? `?${params.toString()}` : ""}`,
     );
+
+    if (hasInitialData.current) {
+      hasInitialData.current = false;
+      setLoading(false);
+      return;
+    }
 
     if (isFirstPage) setLoading(true);
     else setLoadingMore(true);

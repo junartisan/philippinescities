@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { PageLoader } from "@/components/ui";
 import { buildMetadata, fetchSeoData } from "@/lib/seo";
-import type { City } from "@/lib/types";
+import type { BusinessList, Category, City } from "@/lib/types";
 import { DirectoryClient } from "./directory-client";
 
 type MetadataProps = {
@@ -46,10 +46,32 @@ export async function generateMetadata({ searchParams }: MetadataProps): Promise
   });
 }
 
-export default function BusinessesPage() {
+export default async function BusinessesPage({ searchParams }: MetadataProps) {
+  const params = await searchParams;
+  const filters = new URLSearchParams();
+  const search = firstValue(params.search);
+  const categoryId = firstValue(params.category_id);
+  const cityId = firstValue(params.city_id);
+  const page = Math.max(1, Number.parseInt(firstValue(params.page) ?? "1", 10) || 1);
+  if (search) filters.set("search", search);
+  if (categoryId) filters.set("category_id", categoryId);
+  if (cityId) filters.set("city_id", cityId);
+  filters.set("page", String(page));
+  filters.set("page_size", "9");
+
+  const [businessList, categories, cities] = await Promise.all([
+    fetchSeoData<BusinessList>(`/api/businesses?${filters.toString()}`),
+    fetchSeoData<Category[]>("/api/categories"),
+    fetchSeoData<City[]>("/api/cities"),
+  ]);
+
   return (
     <Suspense fallback={<PageLoader label="Loading directory…" />}>
-      <DirectoryClient />
+      <DirectoryClient
+        initialBusinessList={businessList}
+        initialCategories={categories ?? []}
+        initialCities={cities ?? []}
+      />
     </Suspense>
   );
 }
