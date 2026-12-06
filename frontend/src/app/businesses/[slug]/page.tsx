@@ -15,15 +15,25 @@ export default async function BusinessDetailPage({ params }: Props) {
 
   if (!business) notFound();
 
-  const relatedData = await fetchSeoData<BusinessList>(
-    `/api/businesses?category_id=${business.category.id}&page_size=8`,
-  );
-  const candidates = (relatedData?.items ?? []).filter(
-    (item) => item.id !== business.id,
-  );
-  const sameCity = candidates.filter((item) => item.city.id === business.city.id);
-  const other = candidates.filter((item) => item.city.id !== business.city.id);
-  const relatedBusinesses = [...sameCity, ...other].slice(0, 4);
+  const [categoryData, cityData] = await Promise.all([
+    fetchSeoData<BusinessList>(
+      `/api/businesses?category_id=${business.category.id}&page_size=8`,
+    ),
+    fetchSeoData<BusinessList>(
+      `/api/businesses?city_id=${business.city.id}&page_size=8`,
+    ),
+  ]);
+  const seen = new Set<number>([business.id]);
+  const relatedBusinesses = [
+    ...(categoryData?.items ?? []),
+    ...(cityData?.items ?? []),
+  ]
+    .filter((item) => {
+      if (seen.has(item.id)) return false;
+      seen.add(item.id);
+      return true;
+    })
+    .slice(0, 4);
 
   return (
     <BusinessClient

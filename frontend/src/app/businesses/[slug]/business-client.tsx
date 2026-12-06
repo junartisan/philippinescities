@@ -140,6 +140,9 @@ export default function BusinessDetailPage({
   const slug = params.slug;
   const { user } = useAuth();
   const hasInitial = useRef(Boolean(initialBusiness));
+  const hasInitialRelated = useRef(
+    Boolean(initialBusiness) && initialRelatedBusinesses.length > 0,
+  );
   const [business, setBusiness] = useState<Business | null>(
     initialBusiness ?? null,
   );
@@ -176,22 +179,32 @@ export default function BusinessDetailPage({
   }, [slug]);
 
   useEffect(() => {
-    if (hasInitial.current) return;
+    if (hasInitialRelated.current) {
+      hasInitialRelated.current = false;
+      return;
+    }
     if (!business) return;
     let active = true;
-    api<{ items: Business[] }>(
-      `/api/businesses?category_id=${business.category.id}&page_size=8`,
-    )
-      .then((data) => {
+    Promise.all([
+      api<{ items: Business[] }>(
+        `/api/businesses?category_id=${business.category.id}&page_size=8`,
+      ),
+      api<{ items: Business[] }>(
+        `/api/businesses?city_id=${business.city.id}&page_size=8`,
+      ),
+    ])
+      .then(([categoryData, cityData]) => {
         if (!active) return;
-        const candidates = data.items.filter((item) => item.id !== business.id);
-        const sameCity = candidates.filter(
-          (item) => item.city.id === business.city.id,
+        const seen = new Set<number>([business.id]);
+        setRelatedBusinesses(
+          [...categoryData.items, ...cityData.items]
+            .filter((item) => {
+              if (seen.has(item.id)) return false;
+              seen.add(item.id);
+              return true;
+            })
+            .slice(0, 4),
         );
-        const other = candidates.filter(
-          (item) => item.city.id !== business.city.id,
-        );
-        setRelatedBusinesses([...sameCity, ...other].slice(0, 4));
       })
       .catch(() => {
         if (active) setRelatedBusinesses([]);
