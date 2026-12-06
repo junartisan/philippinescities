@@ -29,6 +29,7 @@ import { useAuth } from "@/components/auth-provider";
 import { hasRole } from "@/lib/roles";
 import { AdSlot } from "@/components/adsense";
 import { BusinessArticles } from "@/components/business-articles";
+import { BusinessCard } from "@/components/business-card";
 import { BusinessPhotoGallery } from "@/components/business-photo-gallery";
 import { BusinessVerificationBox } from "@/components/business-verification-box";
 import { ClaimBox } from "@/components/claim-box";
@@ -128,10 +129,12 @@ function websiteHref(value: string) {
 
 type BusinessClientProps = {
   initialBusiness?: Business;
+  initialRelatedBusinesses?: Business[];
 };
 
 export default function BusinessDetailPage({
   initialBusiness,
+  initialRelatedBusinesses = [],
 }: BusinessClientProps) {
   const params = useParams<{ slug: string }>();
   const slug = params.slug;
@@ -139,6 +142,9 @@ export default function BusinessDetailPage({
   const hasInitial = useRef(Boolean(initialBusiness));
   const [business, setBusiness] = useState<Business | null>(
     initialBusiness ?? null,
+  );
+  const [relatedBusinesses, setRelatedBusinesses] = useState<Business[]>(
+    initialRelatedBusinesses,
   );
   const [loading, setLoading] = useState(!initialBusiness);
   const [error, setError] = useState("");
@@ -168,6 +174,32 @@ export default function BusinessDetailPage({
       active = false;
     };
   }, [slug]);
+
+  useEffect(() => {
+    if (hasInitial.current) return;
+    if (!business) return;
+    let active = true;
+    api<{ items: Business[] }>(
+      `/api/businesses?category_id=${business.category.id}&page_size=8`,
+    )
+      .then((data) => {
+        if (!active) return;
+        const candidates = data.items.filter((item) => item.id !== business.id);
+        const sameCity = candidates.filter(
+          (item) => item.city.id === business.city.id,
+        );
+        const other = candidates.filter(
+          (item) => item.city.id !== business.city.id,
+        );
+        setRelatedBusinesses([...sameCity, ...other].slice(0, 4));
+      })
+      .catch(() => {
+        if (active) setRelatedBusinesses([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [business]);
 
   if (loading) return <PageLoader label="Loading business…" />;
 
@@ -701,6 +733,36 @@ export default function BusinessDetailPage({
           </div>
         </aside>
       </div>
+
+      {relatedBusinesses.length > 0 ? (
+        <section className="mt-8 rounded-2xl border border-stone-200 bg-white p-6 shadow-sm">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-emerald-700">
+                More places to explore
+              </p>
+              <h2 className="mt-2 text-2xl font-semibold tracking-tight text-slate-900">
+                Related listings
+              </h2>
+              <p className="mt-1 text-sm text-slate-500">
+                More {business.category.name} businesses people also browse.
+              </p>
+            </div>
+            <Link
+              href={`/businesses?category_id=${business.category.id}`}
+              className="inline-flex items-center gap-1.5 text-sm font-medium text-emerald-700 hover:text-emerald-800"
+            >
+              More in {business.category.name}
+              <ChevronRight className="h-4 w-4" />
+            </Link>
+          </div>
+          <div className="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            {relatedBusinesses.map((item) => (
+              <BusinessCard key={item.id} business={item} />
+            ))}
+          </div>
+        </section>
+      ) : null}
     </div>
   );
 }
