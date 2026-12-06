@@ -4,10 +4,12 @@ from pathlib import Path
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
+from slowapi.errors import RateLimitExceeded
 
 from app.config import settings
 from app.database import Base, SessionLocal, engine
 from app.migrations import ensure_schema
+from app.rate_limit import limiter, rate_limit_exceeded_handler
 from app.routers import (
     admin,
     articles,
@@ -72,6 +74,9 @@ app = FastAPI(
         {"name": "Health", "description": "Service health checks"},
     ],
 )
+
+app.state.limiter = limiter
+app.add_exception_handler(RateLimitExceeded, rate_limit_exceeded_handler)
 
 upload_directory = Path(settings.upload_dir)
 upload_directory.mkdir(parents=True, exist_ok=True)

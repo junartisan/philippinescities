@@ -20,6 +20,7 @@ from app.models import (
     User,
     utcnow,
 )
+from app.rate_limit import limiter
 from app.seed import seed_directory
 
 
@@ -2430,6 +2431,85 @@ def test_registration_rate_limit(client, monkeypatch):
     )
     assert blocked.status_code == 429, blocked.text
     assert blocked.headers["retry-after"]
+
+
+def test_registration_slowapi_burst_limit(client, monkeypatch):
+    monkeypatch.setattr(settings, "auth_rate_limit_enabled", False)
+    monkeypatch.setattr(settings, "auth_register_rate_limit", "2/minute")
+    monkeypatch.setattr(limiter, "enabled", True)
+    limiter.reset()
+    try:
+        for index in range(2):
+            response = client.post(
+                "/api/auth/register",
+                json={
+                    "email": f"burst-limit-{index}@example.com",
+                    "password": "password123",
+                    "full_name": f"Burst Limit {index}",
+                },
+            )
+            assert response.status_code == 201, response.text
+        blocked = client.post(
+            "/api/auth/register",
+            json={
+                "email": "burst-limit-3@example.com",
+                "password": "password123",
+                "full_name": "Burst Limit 3",
+            },
+        )
+    finally:
+        limiter.reset()
+        monkeypatch.setattr(limiter, "enabled", False)
+    assert blocked.status_code == 429, blocked.text
+    assert blocked.headers["retry-after"]
+    assert "Too many requests" in blocked.json()["detail"]
+
+
+def test_registration_validates_payload(client):
+    invalid_payloads = (
+        {
+            "email": "invalid-name@example.com",
+            "password": "password123",
+            "full_name": "<script>spam</script>",
+        },
+        {
+            "email": "invalid-phone@example.com",
+            "password": "password123",
+            "full_name": "Invalid Phone",
+            "phone": "call me",
+        },
+        {
+            "email": "weak-password@example.com",
+            "password": "onlyletters",
+            "full_name": "Weak Password",
+        },
+        {
+            "email": "long-password@example.com",
+            "password": "a1" * 40,
+            "full_name": "Long Password",
+        },
+    )
+    for payload in invalid_payloads:
+        response = client.post("/api/auth/register", json=payload)
+        assert response.status_code == 422, response.text
+
+
+def test_registration_normalizes_valid_payload(client):
+    response = client.post(
+        "/api/auth/register",
+        json={
+            "email": "  Normalized@Example.COM  ",
+            "password": "password123",
+            "full_name": "  Juan   Dela Cruz  ",
+            "phone": "  +63 917 123 4567  ",
+        },
+    )
+    assert response.status_code == 201, response.text
+    assert response.json()["email"] == "normalized@example.com"
+    with SessionLocal() as db:
+        user = db.query(User).filter(User.email == "normalized@example.com").one()
+        assert user.full_name == "Juan Dela Cruz"
+        assert user.phone == "+63 917 123 4567"
 
 
 def test_registration_cleans_up_stale_unverified_users(client):

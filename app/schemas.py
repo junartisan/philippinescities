@@ -1,3 +1,5 @@
+import re
+import unicodedata
 from datetime import datetime
 from urllib.parse import urlparse
 
@@ -55,11 +57,76 @@ def normalize_google_maps_url(value: str | None) -> str | None:
 
 
 class UserRegister(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     email: EmailStr
     password: str = Field(min_length=8, max_length=128)
     full_name: str = Field(min_length=2, max_length=120)
     phone: str | None = Field(default=None, max_length=30)
     turnstile_token: str | None = Field(default=None, max_length=4096)
+
+    @field_validator("email", mode="before")
+    @classmethod
+    def normalize_email(cls, value: object) -> object:
+        if isinstance(value, str):
+            return value.strip().lower()
+        return value
+
+    @field_validator("password")
+    @classmethod
+    def validate_password(cls, value: str) -> str:
+        if len(value.encode("utf-8")) > 72:
+            raise ValueError("Password must be at most 72 bytes")
+        if not any(character.isalpha() for character in value):
+            raise ValueError("Password must include at least one letter")
+        if not any(character.isdigit() for character in value):
+            raise ValueError("Password must include at least one number")
+        return value
+
+    @field_validator("full_name", mode="before")
+    @classmethod
+    def normalize_full_name(cls, value: object) -> object:
+        if not isinstance(value, str):
+            return value
+        if len(value) > 240:
+            raise ValueError("Full name is too long")
+        normalized = " ".join(value.split())
+        if len(normalized) < 2:
+            raise ValueError("Enter your full name")
+        if any(
+            unicodedata.category(character).startswith(("C", "S"))
+            for character in normalized
+        ):
+            raise ValueError("Full name contains invalid characters")
+        if re.search(r"[<>{}\[\]/\\@]", normalized):
+            raise ValueError("Full name contains invalid characters")
+        if re.search(r"https?://|www\.", normalized, re.IGNORECASE):
+            raise ValueError("Full name contains invalid characters")
+        if sum(1 for character in normalized if character.isalpha()) < 2:
+            raise ValueError("Enter your full name")
+        return normalized
+
+    @field_validator("phone", mode="before")
+    @classmethod
+    def normalize_phone(cls, value: object) -> object:
+        if value is None or not isinstance(value, str):
+            return value
+        normalized = value.strip()
+        if not normalized:
+            return None
+        if not re.fullmatch(r"[+()0-9\s.-]+", normalized):
+            raise ValueError("Enter a valid phone number")
+        digits = re.sub(r"\D", "", normalized)
+        if not 7 <= len(digits) <= 15:
+            raise ValueError("Enter a valid phone number")
+        return normalized
+
+    @field_validator("turnstile_token", mode="before")
+    @classmethod
+    def normalize_turnstile_token(cls, value: object) -> object:
+        if isinstance(value, str):
+            return value.strip() or None
+        return value
 
 
 class UserUpdate(BaseModel):

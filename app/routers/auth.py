@@ -1,6 +1,6 @@
 from urllib.parse import urlencode
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from fastapi.responses import RedirectResponse
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy import select
@@ -30,6 +30,7 @@ from app.oauth import (
 )
 from app.email import send_password_reset_email, send_verification_email
 from app.models import utcnow
+from app.rate_limit import limiter
 from app.schemas import (
     EmailVerificationRequest,
     ForgotPasswordRequest,
@@ -85,9 +86,11 @@ def _login_response(user: User) -> LoginResponse:
 
 
 @router.post("/register", response_model=RegisterResponse, status_code=status.HTTP_201_CREATED)
+@limiter.limit(lambda: settings.auth_register_rate_limit)
 def register(
     payload: UserRegister,
     request: Request,
+    response: Response,
     db: Session = Depends(get_db),
 ):
     email = payload.email.strip().lower()

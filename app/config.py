@@ -41,6 +41,8 @@ class Settings(BaseSettings):
 
     turnstile_secret_key: str | None = None
     auth_rate_limit_enabled: bool = True
+    auth_register_rate_limit: str = "5/minute"
+    rate_limit_storage_uri: str = "memory://"
     auth_rate_limit_window_minutes: int = 60
     auth_rate_limit_retention_hours: int = 24
     auth_register_ip_limit: int = 5
