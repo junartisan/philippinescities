@@ -309,6 +309,7 @@ export interface CityPost {
   summary: string | null;
   body: string;
   cover_image_url: string | null;
+  source_url: string | null;
   post_type: CityPostType;
   event_starts_at: string | null;
   event_ends_at: string | null;
@@ -352,6 +353,7 @@ export interface CityPostPayload {
   summary: string | null;
   body: string;
   cover_image_url: string | null;
+  source_url: string | null;
   post_type: CityPostType;
   event_starts_at: string | null;
   event_ends_at: string | null;

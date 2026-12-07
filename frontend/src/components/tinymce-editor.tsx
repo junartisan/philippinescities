@@ -301,6 +301,8 @@ export default function TinyMCEEditor({
       skin: false,
       content_css: false,
       menubar: false,
+      toolbar_sticky: true,
+      toolbar_sticky_offset: 64,
       plugins: [
         "advlist",
         "anchor",

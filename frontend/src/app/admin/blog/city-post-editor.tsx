@@ -1,7 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import { useState, type FormEvent } from "react";
-import { Save, X } from "lucide-react";
+import { ExternalLink, Save, X } from "lucide-react";
 import { api, errorMessage } from "@/lib/api";
 import {
   Alert,
@@ -32,6 +33,7 @@ interface FormState {
   summary: string;
   body: string;
   cover_image_url: string;
+  source_url: string;
   post_type: CityPostType;
   event_starts_at: string;
   event_ends_at: string;
@@ -61,6 +63,7 @@ function initialForm(post: CityPost | null): FormState {
     summary: post?.summary ?? "",
     body: post?.body ?? "",
     cover_image_url: post?.cover_image_url ?? "",
+    source_url: post?.source_url ?? "",
     post_type: post?.post_type ?? "article",
     event_starts_at: toLocalInput(post?.event_starts_at ?? null),
     event_ends_at: toLocalInput(post?.event_ends_at ?? null),
@@ -110,6 +113,7 @@ export function CityPostEditor({
       summary: form.summary.trim() || null,
       body: form.body.trim(),
       cover_image_url: form.cover_image_url.trim() || null,
+      source_url: form.source_url.trim() || null,
       post_type: form.post_type,
       event_starts_at:
         form.post_type === "event" ? toIso(form.event_starts_at) : null,
@@ -149,14 +153,27 @@ export function CityPostEditor({
             {post ? post.title : "Write for a city"}
           </h2>
         </div>
-        <button
-          type="button"
-          onClick={onCancel}
-          className={buttonClass("ghost", "sm")}
-        >
-          <X className="h-4 w-4" />
-          Close
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          {post?.is_published && post.review_status === "approved" ? (
+            <Link
+              href={`/blog/${post.slug}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={buttonClass("secondary", "sm")}
+            >
+              <ExternalLink className="h-4 w-4" />
+              View live
+            </Link>
+          ) : null}
+          <button
+            type="button"
+            onClick={onCancel}
+            className={buttonClass("ghost", "sm")}
+          >
+            <X className="h-4 w-4" />
+            Close
+          </button>
+        </div>
       </div>
 
       {error ? (
@@ -280,6 +297,24 @@ export function CityPostEditor({
           value={form.cover_image_url || null}
           onChange={(url) => update("cover_image_url", url ?? "")}
         />
+      </div>
+
+      <div className="mt-4">
+        <Field
+          label="Source URL"
+          htmlFor="city-post-source-url"
+          hint="Optional. The old address that should redirect to this post."
+        >
+          <input
+            id="city-post-source-url"
+            type="text"
+            className={inputClass}
+            value={form.source_url}
+            onChange={(event) => update("source_url", event.target.value)}
+            placeholder="/old-page/ or https://example.com/old-page/"
+            maxLength={500}
+          />
+        </Field>
       </div>
 
       {form.post_type === "event" ? (

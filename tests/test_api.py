@@ -1014,6 +1014,7 @@ def test_city_blog_flow(client):
             "title": "City Blog: Local guide",
             "summary": "A short guide to the city.",
             "body": "Here are the places worth visiting this month.",
+            "source_url": "https://philippinescities.com/old-city-guide/",
             "post_type": "article",
             "is_published": True,
         },
@@ -1025,6 +1026,10 @@ def test_city_blog_flow(client):
     assert article_data["city"]["id"] == city_id
     assert article_data["post_type"] == "article"
     assert article_data["is_published"] is True
+    assert (
+        article_data["source_url"]
+        == "https://philippinescities.com/old-city-guide/"
+    )
 
     public_list = client.get(f"/api/city-posts?city_id={city_id}&type=article")
     assert public_list.status_code == 200
@@ -1095,10 +1100,19 @@ def test_city_blog_flow(client):
     renamed = client.patch(
         f"/api/admin/city-posts/{article_id}",
         headers=admin_headers,
-        json={"title": "City Blog: Updated local guide"},
+        json={
+            "title": "City Blog: Updated local guide",
+            "source_url": "/old-city-guide/",
+        },
     )
     assert renamed.status_code == 200, renamed.text
     assert renamed.json()["slug"] != article_slug
+    assert renamed.json()["source_url"] == "/old-city-guide/"
+    redirect = client.get(
+        "/api/redirects/resolve", params={"path": "/old-city-guide/"}
+    )
+    assert redirect.status_code == 200
+    assert redirect.json()["path"] == f"/blog/{renamed.json()['slug']}"
 
     deleted = client.delete(
         f"/api/admin/city-posts/{event_id}", headers=admin_headers

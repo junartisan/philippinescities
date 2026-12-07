@@ -1327,6 +1327,7 @@ def create_city_post(
         summary=payload.summary.strip() or None if payload.summary else None,
         body=body,
         cover_image_url=payload.cover_image_url,
+        source_url=payload.source_url,
         post_type=payload.post_type,
         event_starts_at=starts_at,
         event_ends_at=ends_at,

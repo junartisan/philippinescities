@@ -613,10 +613,19 @@ class CityPostCreate(BaseModel):
     summary: str | None = Field(default=None, max_length=500)
     body: str = Field(min_length=10, max_length=200000)
     cover_image_url: str | None = Field(default=None, max_length=500)
+    source_url: str | None = Field(default=None, max_length=500)
     post_type: CityPostType = CityPostType.article
     event_starts_at: datetime | None = None
     event_ends_at: datetime | None = None
     is_published: bool = True
+
+    @field_validator("source_url")
+    @classmethod
+    def _clean_source_url(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        cleaned = value.strip()
+        return cleaned or None
 
 
 class CityPostUpdate(BaseModel):
@@ -627,10 +636,19 @@ class CityPostUpdate(BaseModel):
     summary: str | None = Field(default=None, max_length=500)
     body: str | None = Field(default=None, min_length=10, max_length=200000)
     cover_image_url: str | None = Field(default=None, max_length=500)
+    source_url: str | None = Field(default=None, max_length=500)
     post_type: CityPostType | None = None
     event_starts_at: datetime | None = None
     event_ends_at: datetime | None = None
     is_published: bool | None = None
+
+    @field_validator("source_url")
+    @classmethod
+    def _clean_source_url(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        cleaned = value.strip()
+        return cleaned or None
 
 
 class CityPostOut(ORMModel):
@@ -643,6 +661,7 @@ class CityPostOut(ORMModel):
     summary: str | None
     body: str
     cover_image_url: str | None
+    source_url: str | None
     post_type: CityPostType
     event_starts_at: datetime | None
     event_ends_at: datetime | None
