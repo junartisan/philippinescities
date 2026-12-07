@@ -1014,7 +1014,7 @@ def test_city_blog_flow(client):
             "title": "City Blog: Local guide",
             "summary": "A short guide to the city.",
             "body": "Here are the places worth visiting this month.",
-            "source_url": "https://philippinescities.com/old-city-guide/",
+            "source_url": "philippinescities.com/old-city-guide/",
             "post_type": "article",
             "is_published": True,
         },
@@ -1848,6 +1848,8 @@ def test_city_post_rich_text_is_sanitized(client):
             "body": (
                 "<h2>Hello</h2><p>Safe <strong>article</strong> body.</p>"
                 '<p><a href="javascript:alert(1)">bad link</a></p>'
+                '<p><a href="example.com/path">domain link</a> '
+                '<a href="/relative-path">relative link</a></p>'
                 "<script>alert(1)</script>"
             ),
             "is_published": True,
@@ -1857,6 +1859,8 @@ def test_city_post_rich_text_is_sanitized(client):
     body = created.json()["body"]
     assert "<h2>Hello</h2>" in body
     assert "<strong>article</strong>" in body
+    assert 'href="https://example.com/path"' in body
+    assert 'href="/relative-path"' in body
     assert "javascript:" not in body
     assert "<script" not in body
     public = client.get(f"/api/city-posts/{created.json()['slug']}")

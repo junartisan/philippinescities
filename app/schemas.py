@@ -56,6 +56,29 @@ def normalize_google_maps_url(value: str | None) -> str | None:
     return candidate
 
 
+def normalize_source_url(value: str | None) -> str | None:
+    if value is None:
+        return None
+    candidate = value.strip()
+    if not candidate:
+        return None
+    if candidate.startswith(("/", "#")):
+        return candidate
+    if re.match(r"^https?://", candidate, re.IGNORECASE):
+        return candidate
+    if re.match(r"^[a-z][a-z0-9+.-]*:", candidate, re.IGNORECASE):
+        raise ValueError("Source URL must be an http or https address")
+    if re.match(
+        r"^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?"
+        r"(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+"
+        r"(?::\d+)?(?:[/?#]|$)",
+        candidate,
+        re.IGNORECASE,
+    ):
+        return f"https://{candidate}"
+    return candidate
+
+
 class UserRegister(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -622,10 +645,7 @@ class CityPostCreate(BaseModel):
     @field_validator("source_url")
     @classmethod
     def _clean_source_url(cls, value: str | None) -> str | None:
-        if value is None:
-            return None
-        cleaned = value.strip()
-        return cleaned or None
+        return normalize_source_url(value)
 
 
 class CityPostUpdate(BaseModel):
@@ -645,10 +665,7 @@ class CityPostUpdate(BaseModel):
     @field_validator("source_url")
     @classmethod
     def _clean_source_url(cls, value: str | None) -> str | None:
-        if value is None:
-            return None
-        cleaned = value.strip()
-        return cleaned or None
+        return normalize_source_url(value)
 
 
 class CityPostOut(ORMModel):

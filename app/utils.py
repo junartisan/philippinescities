@@ -101,16 +101,48 @@ _SHORTCODE_REMOVE_RE = re.compile(r"\[(?:gallery|gs_contact_form)\b[^\]]*\]", re
 _HEADING_RE = re.compile(r"<(h2|h3|h4)\b[^>]*>(.*?)</\1>", re.IGNORECASE | re.DOTALL)
 
 
-def _safe_link(value: str) -> bool:
-    candidate = value.strip().lower()
-    return candidate.startswith(
-        ("http://", "https://", "mailto:", "/", "#")
-    )
+_SCHEME_RE = re.compile(r"^[a-z][a-z0-9+.-]*:", re.IGNORECASE)
+_DOMAIN_RE = re.compile(
+    r"^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?"
+    r"(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+"
+    r"(?::\d+)?(?:[/?#]|$)",
+    re.IGNORECASE,
+)
 
 
-def _safe_image(value: str) -> bool:
-    candidate = value.strip().lower()
-    return candidate.startswith(("http://", "https://", "/"))
+def _normalize_link(value: str) -> str | None:
+    candidate = value.strip()
+    if not candidate:
+        return None
+    if candidate.startswith(("/", "#")):
+        return candidate
+    lowered = candidate.lower()
+    if lowered.startswith(("mailto:", "tel:", "http://", "https://")):
+        return candidate
+    if candidate.startswith("//"):
+        return f"https:{candidate}"
+    if _SCHEME_RE.match(candidate):
+        return None
+    if _DOMAIN_RE.match(candidate):
+        return f"https://{candidate}"
+    return None
+
+
+def _normalize_image(value: str) -> str | None:
+    candidate = value.strip()
+    if not candidate:
+        return None
+    if candidate.startswith(("/", "#")):
+        return candidate
+    if candidate.lower().startswith(("http://", "https://")):
+        return candidate
+    if candidate.startswith("//"):
+        return f"https:{candidate}"
+    if _SCHEME_RE.match(candidate):
+        return None
+    if _DOMAIN_RE.match(candidate):
+        return f"https://{candidate}"
+    return None
 
 
 def validate_city_post_parent(
@@ -193,17 +225,21 @@ class _RichTextSanitizer(HTMLParser):
         if tag == "a":
             for name, value in attrs:
                 name = name.lower()
-                if name == "href" and value and _safe_link(value):
-                    rendered.append(f'href="{escape(value, quote=True)}"')
-                    rendered.append('rel="noopener noreferrer"')
-                    rendered.append('target="_blank"')
+                if name == "href" and value:
+                    href = _normalize_link(value)
+                    if href:
+                        rendered.append(f'href="{escape(href, quote=True)}"')
+                        rendered.append('rel="noopener noreferrer"')
+                        rendered.append('target="_blank"')
                 elif name == "title" and value:
                     rendered.append(f'title="{escape(value, quote=True)}"')
         elif tag == "img":
             for name, value in attrs:
                 name = name.lower()
-                if name == "src" and value and _safe_image(value):
-                    rendered.append(f'src="{escape(value, quote=True)}"')
+                if name == "src" and value:
+                    src = _normalize_image(value)
+                    if src:
+                        rendered.append(f'src="{escape(src, quote=True)}"')
                 elif name in {"alt", "title", "loading"} and value:
                     rendered.append(f'{name}="{escape(value, quote=True)}"')
                 elif name in {"width", "height"} and value and value.isdigit():

@@ -124,17 +124,23 @@ function normalizeEditorValue(html: string): string {
   return /^<p>\s*(?:<br[^>]*>)?\s*<\/p>$/i.test(html.trim()) ? "" : html;
 }
 
-function isSafeUrl(value: string, allowMailto: boolean): boolean {
+function normalizeUrl(value: string, allowMailto: boolean): string | null {
   const trimmed = value.trim();
-  if (!trimmed || /^(?:javascript|data|vbscript|file):/i.test(trimmed)) return false;
-  if (trimmed.startsWith("/") || trimmed.startsWith("#")) return true;
-  if (allowMailto && /^mailto:/i.test(trimmed)) return true;
-  try {
-    const url = new URL(trimmed, "https://philippinescities.com");
-    return url.protocol === "http:" || url.protocol === "https:";
-  } catch {
-    return false;
+  if (!trimmed || /^(?:javascript|data|vbscript|file):/i.test(trimmed)) {
+    return null;
   }
+  if (trimmed.startsWith("/") || trimmed.startsWith("#")) return trimmed;
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  if (allowMailto && /^(?:mailto|tel):/i.test(trimmed)) return trimmed;
+  if (/^[a-z][a-z0-9+.-]*:/i.test(trimmed)) return null;
+  if (
+    /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+(?::\d+)?(?:[/?#]|$)/i.test(
+      trimmed,
+    )
+  ) {
+    return `https://${trimmed}`;
+  }
+  return null;
 }
 
 function applyStyleWrappers(
@@ -172,14 +178,16 @@ function copyPasteAttributes(source: Element, output: HTMLElement): void {
   if (tag === "a") {
     const href = source.getAttribute("href");
     const title = source.getAttribute("title");
-    if (href && isSafeUrl(href, true)) output.setAttribute("href", href);
+    const safeHref = href ? normalizeUrl(href, true) : null;
+    if (safeHref) output.setAttribute("href", safeHref);
     if (title) output.setAttribute("title", title);
     return;
   }
   if (tag === "img") {
     const src = source.getAttribute("src");
-    if (src && isSafeUrl(src, false)) {
-      output.setAttribute("src", src);
+    const safeSrc = src ? normalizeUrl(src, false) : null;
+    if (safeSrc) {
+      output.setAttribute("src", safeSrc);
       const alt = source.getAttribute("alt");
       const title = source.getAttribute("title");
       const width = source.getAttribute("width");
@@ -223,7 +231,7 @@ function cleanPasteNode(node: Node): Node | null {
   }
   if (rawTag === "img") {
     const src = element.getAttribute("src");
-    if (!src || !isSafeUrl(src, false)) return null;
+    if (!src || !normalizeUrl(src, false)) return null;
   }
 
   const tag = PASTE_TAG_ALIASES[rawTag] ?? rawTag;
@@ -327,6 +335,7 @@ export default function TinyMCEEditor({
         "undo redo | blocks | bold italic underline strikethrough | alignleft aligncenter alignright alignjustify | bullist numlist outdent indent | link image media table | hr removeformat | code fullscreen",
       block_formats:
         "Paragraph=p;Heading 2=h2;Heading 3=h3;Heading 4=h4;Quote=blockquote;Preformatted=pre",
+      link_default_protocol: "https",
       autoresize_min_height: 360,
       autoresize_max_height: 720,
       elementpath: false,
