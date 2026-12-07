@@ -1849,7 +1849,9 @@ def test_city_post_rich_text_is_sanitized(client):
                 "<h2>Hello</h2><p>Safe <strong>article</strong> body.</p>"
                 '<p><a href="javascript:alert(1)">bad link</a></p>'
                 '<p><a href="example.com/path">domain link</a> '
-                '<a href="/relative-path">relative link</a></p>'
+                '<a href="/relative-path">relative link</a> '
+                '<a href="metromanila/directory/manila-postal-code/">plain relative</a> '
+                '<a data-mce-href="example.org/mce">mce link</a></p>'
                 "<script>alert(1)</script>"
             ),
             "is_published": True,
@@ -1861,6 +1863,8 @@ def test_city_post_rich_text_is_sanitized(client):
     assert "<strong>article</strong>" in body
     assert 'href="https://example.com/path"' in body
     assert 'href="/relative-path"' in body
+    assert 'href="metromanila/directory/manila-postal-code/"' in body
+    assert 'href="https://example.org/mce"' in body
     assert "javascript:" not in body
     assert "<script" not in body
     public = client.get(f"/api/city-posts/{created.json()['slug']}")

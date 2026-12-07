@@ -125,7 +125,7 @@ def _normalize_link(value: str) -> str | None:
         return None
     if _DOMAIN_RE.match(candidate):
         return f"https://{candidate}"
-    return None
+    return candidate
 
 
 def _normalize_image(value: str) -> str | None:
@@ -142,7 +142,7 @@ def _normalize_image(value: str) -> str | None:
         return None
     if _DOMAIN_RE.match(candidate):
         return f"https://{candidate}"
-    return None
+    return candidate
 
 
 def validate_city_post_parent(
@@ -222,27 +222,31 @@ class _RichTextSanitizer(HTMLParser):
         if self.ignored_depth or tag not in _ALLOWED_RICH_TEXT_TAGS:
             return
         rendered: list[str] = []
+        attr_map = {name.lower(): value for name, value in attrs}
         if tag == "a":
-            for name, value in attrs:
-                name = name.lower()
-                if name == "href" and value:
-                    href = _normalize_link(value)
-                    if href:
-                        rendered.append(f'href="{escape(href, quote=True)}"')
-                        rendered.append('rel="noopener noreferrer"')
-                        rendered.append('target="_blank"')
-                elif name == "title" and value:
-                    rendered.append(f'title="{escape(value, quote=True)}"')
+            href_value = attr_map.get("href") or attr_map.get("data-mce-href")
+            if href_value:
+                href = _normalize_link(href_value)
+                if href:
+                    rendered.append(f'href="{escape(href, quote=True)}"')
+                    rendered.append('rel="noopener noreferrer"')
+                    rendered.append('target="_blank"')
+            title = attr_map.get("title")
+            if title:
+                rendered.append(f'title="{escape(title, quote=True)}"')
         elif tag == "img":
-            for name, value in attrs:
-                name = name.lower()
-                if name == "src" and value:
-                    src = _normalize_image(value)
-                    if src:
-                        rendered.append(f'src="{escape(src, quote=True)}"')
-                elif name in {"alt", "title", "loading"} and value:
+            src_value = attr_map.get("src") or attr_map.get("data-mce-src")
+            if src_value:
+                src = _normalize_image(src_value)
+                if src:
+                    rendered.append(f'src="{escape(src, quote=True)}"')
+            for name in ("alt", "title", "loading"):
+                value = attr_map.get(name)
+                if value:
                     rendered.append(f'{name}="{escape(value, quote=True)}"')
-                elif name in {"width", "height"} and value and value.isdigit():
+            for name in ("width", "height"):
+                value = attr_map.get(name)
+                if value and value.isdigit():
                     rendered.append(f'{name}="{value}"')
         elif tag in {"td", "th"}:
             for name, value in attrs:

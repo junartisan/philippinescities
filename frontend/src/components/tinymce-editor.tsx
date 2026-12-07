@@ -140,7 +140,7 @@ function normalizeUrl(value: string, allowMailto: boolean): string | null {
   ) {
     return `https://${trimmed}`;
   }
-  return null;
+  return trimmed;
 }
 
 function applyStyleWrappers(
