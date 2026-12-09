@@ -2575,9 +2575,10 @@ def test_registration_cleans_up_stale_unverified_users(client):
             email="stale-unverified@example.com",
             hashed_password="unused-hash",
             full_name="Stale Unverified",
-            created_at=utcnow() - timedelta(hours=72),
         )
         db.add(stale)
+        db.flush()
+        stale.created_at = utcnow() - timedelta(hours=72)
         db.commit()
     response = client.post(
         "/api/auth/register",
@@ -2595,6 +2596,20 @@ def test_registration_cleans_up_stale_unverified_users(client):
             .first()
             is None
         )
+
+
+def test_unverified_session_is_rejected(client):
+    email = "session-unverified@example.com"
+    register(client, email, "Session Unverified")
+    token = login(client, email, "password123")
+    with SessionLocal() as db:
+        user = db.query(User).filter(User.email == email).one()
+        user.email_verified_at = None
+        db.add(user)
+        db.commit()
+    response = client.get("/api/auth/me", headers=token)
+    assert response.status_code == 403
+    assert "confirm your email" in response.json()["detail"].lower()
 
 
 def test_two_factor_authentication(client):

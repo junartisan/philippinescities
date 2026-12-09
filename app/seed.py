@@ -2,7 +2,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.config import settings
-from app.models import BlogCategory, Category, City, User, UserRole
+from app.models import BlogCategory, Category, City, User, UserRole, utcnow
 from app.roles import effective_roles, has_role, set_roles
 from app.security import hash_password
 from app.utils import unique_slug
@@ -362,6 +362,16 @@ def bootstrap_admin(db: Session) -> None:
         db.add(user)
         db.flush()
         set_roles(db, user, [UserRole.admin])
-    elif not has_role(user, UserRole.admin):
+        changed = True
+    else:
+        changed = False
+    if not has_role(user, UserRole.admin):
         set_roles(db, user, effective_roles(user) | {UserRole.admin})
+        changed = True
+    if user.email_verified_at is None:
+        user.email_verified_at = utcnow()
+        db.add(user)
+        changed = True
+    if not changed:
+        return
     db.commit()

@@ -56,7 +56,8 @@ class Settings(BaseSettings):
     auth_login_email_limit: int = 12
     auth_email_ip_limit: int = 10
     auth_email_email_limit: int = 3
-    unverified_account_retention_hours: int = 48
+    unverified_account_retention_hours: int = 24
+    unverified_cleanup_interval_minutes: int = 15
     unverified_cleanup_batch_size: int = 100
 
     stripe_secret_key: str | None = None

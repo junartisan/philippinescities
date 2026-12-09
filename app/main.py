@@ -12,7 +12,11 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from app.config import settings
 from app.database import Base, SessionLocal, engine
-from app.middleware import RequestGuardMiddleware, SecurityHeadersMiddleware
+from app.middleware import (
+    RequestGuardMiddleware,
+    SecurityHeadersMiddleware,
+    UnverifiedCleanupMiddleware,
+)
 from app.migrations import ensure_schema
 from app.rate_limit import limiter, rate_limit_exceeded_handler
 from app.routers import (
@@ -119,6 +123,10 @@ upload_directory = Path(settings.upload_dir)
 upload_directory.mkdir(parents=True, exist_ok=True)
 app.mount("/uploads", StaticFiles(directory=upload_directory), name="uploads")
 
+app.add_middleware(
+    UnverifiedCleanupMiddleware,
+    interval_minutes=settings.unverified_cleanup_interval_minutes,
+)
 app.add_middleware(
     RequestGuardMiddleware,
     json_limit=settings.max_json_body_bytes,

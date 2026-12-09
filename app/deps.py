@@ -44,6 +44,11 @@ def get_current_active_user(user: User = Depends(get_current_user)) -> User:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN, detail="Inactive user account"
         )
+    if user.email_verified_at is None:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Please confirm your email address before logging in.",
+        )
     return user
 
 
@@ -82,6 +87,6 @@ def get_optional_user(
         user = db.get(User, int(payload["sub"]))
     except (KeyError, TypeError, ValueError, HTTPException):
         return None
-    if user is None or not user.is_active:
+    if user is None or not user.is_active or user.email_verified_at is None:
         return None
     return user

@@ -1,10 +1,40 @@
 import json
+import logging
+import time
 
+from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import Headers, MutableHeaders
+
+from app.auth_guard import cleanup_unverified_users
+from app.database import SessionLocal
+
+logger = logging.getLogger("app.cleanup")
 
 
 class RequestBodyTooLarge(Exception):
     pass
+
+
+class UnverifiedCleanupMiddleware:
+    def __init__(self, app, *, interval_minutes: int) -> None:
+        self.app = app
+        self.interval = max(interval_minutes, 1) * 60
+        self.last_run = 0.0
+
+    def _cleanup(self) -> None:
+        try:
+            with SessionLocal() as db:
+                cleanup_unverified_users(db)
+        except Exception:
+            logger.exception("Unverified account cleanup failed")
+
+    async def __call__(self, scope, receive, send) -> None:
+        if scope["type"] == "http":
+            now = time.monotonic()
+            if now - self.last_run >= self.interval:
+                self.last_run = now
+                await run_in_threadpool(self._cleanup)
+        await self.app(scope, receive, send)
 
 
 def _content_length(scope: dict) -> int | None:

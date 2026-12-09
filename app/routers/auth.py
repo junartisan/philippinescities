@@ -129,7 +129,7 @@ def register(
         message=(
             "Account created. You can now log in."
             if user.email_verified_at is not None
-            else "Account created. Please check your email to confirm your account."
+            else "Account created. Please check your email to confirm your account. Unverified accounts are removed after 24 hours."
         ),
         email=user.email,
     )
