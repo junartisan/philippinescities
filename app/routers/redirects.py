@@ -15,6 +15,7 @@ from app.models import (
     CityPost,
     CityPostReviewStatus,
 )
+from app.schemas import RedirectResolveOut
 
 router = APIRouter(prefix="/redirects", tags=["Redirects"])
 
@@ -74,14 +75,14 @@ def _build_named_index(
     return index
 
 
-@router.get("/resolve")
+@router.get("/resolve", response_model=RedirectResolveOut)
 def resolve_redirect(
     path: str = Query(..., max_length=1000),
     db: Session = Depends(get_db),
 ):
     requested = _normalize_path(path)
     if requested == "/":
-        return {"path": None}
+        return RedirectResolveOut(path=None)
 
     posts = db.scalars(
         select(CityPost).where(
@@ -96,7 +97,7 @@ def resolve_redirect(
         last_segment = requested.rsplit("/", 1)[-1]
         target = segment_posts.get(last_segment)
     if target is not None:
-        return {"path": target}
+        return RedirectResolveOut(path=target)
 
     requested_keys = _path_keys(requested)
     cities = db.scalars(select(City)).all()
@@ -104,21 +105,21 @@ def resolve_redirect(
     for key in requested_keys:
         target = city_index.get(key)
         if target is not None:
-            return {"path": target}
+            return RedirectResolveOut(path=target)
 
     categories = db.scalars(select(Category)).all()
     category_index = _build_named_index(list(categories), "/categories")
     for key in requested_keys:
         target = category_index.get(key)
         if target is not None:
-            return {"path": target}
+            return RedirectResolveOut(path=target)
 
     blog_categories = db.scalars(select(BlogCategory)).all()
     blog_category_index = _build_named_index(list(blog_categories), "/blog/categories")
     for key in requested_keys:
         target = blog_category_index.get(key)
         if target is not None:
-            return {"path": target}
+            return RedirectResolveOut(path=target)
 
     businesses = db.scalars(
         select(Business).where(Business.status == BusinessStatus.approved)
@@ -127,6 +128,6 @@ def resolve_redirect(
     for key in requested_keys:
         target = business_index.get(key)
         if target is not None:
-            return {"path": target}
+            return RedirectResolveOut(path=target)
 
-    return {"path": None}
+    return RedirectResolveOut(path=None)

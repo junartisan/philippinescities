@@ -95,7 +95,7 @@ async def _validated_photo_upload(file: UploadFile) -> tuple[bytes, str, str]:
     data = await file.read(settings.max_cover_image_bytes + 1)
     if len(data) > settings.max_cover_image_bytes:
         raise HTTPException(
-            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            status_code=status.HTTP_413_CONTENT_TOO_LARGE,
             detail="Business photo must be 5 MB or smaller",
         )
     if not data:
@@ -146,6 +146,9 @@ def _context_business(
         .limit(50)
     ).all()
     role = business_access_role(db, user, business) if user is not None else None
+    include_internal = user is not None and (
+        has_any_role(user, (UserRole.admin, UserRole.supervisor)) or role is not None
+    )
     return serialize_business(
         business,
         average_rating,
@@ -153,6 +156,7 @@ def _context_business(
         lineage=lineage,
         branches=[_brief(branch) for branch in branches],
         my_role=role,
+        include_internal=include_internal,
     )
 
 
@@ -401,7 +405,14 @@ def list_businesses(
         .where(*filters)
         .order_by(featured_rank, Business.name.asc())
     )
-    return paginate_businesses(db, stmt, filters, page, page_size)
+    return paginate_businesses(
+        db,
+        stmt,
+        filters,
+        page,
+        page_size,
+        include_internal=False,
+    )
 
 
 @router.get("/mine", response_model=list[BusinessOut])

@@ -515,7 +515,7 @@ async def import_businesses_csv(
     raw = await file.read(MAX_BUSINESS_CSV_BYTES + 1)
     if len(raw) > MAX_BUSINESS_CSV_BYTES:
         raise HTTPException(
-            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            status_code=status.HTTP_413_CONTENT_TOO_LARGE,
             detail=f"CSV file must be {MAX_BUSINESS_CSV_BYTES // 1024 // 1024} MB or smaller",
         )
     if not raw.strip():
@@ -550,7 +550,7 @@ async def import_businesses_csv(
         )
     if len(records) > MAX_BUSINESS_CSV_ROWS:
         raise HTTPException(
-            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            status_code=status.HTTP_413_CONTENT_TOO_LARGE,
             detail=f"CSV file may contain at most {MAX_BUSINESS_CSV_ROWS} listings",
         )
 

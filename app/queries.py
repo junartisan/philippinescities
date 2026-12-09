@@ -43,6 +43,7 @@ def serialize_business(
     lineage: list | None = None,
     branches: list | None = None,
     my_role: str | None = None,
+    include_internal: bool = True,
 ) -> BusinessOut:
     result = BusinessOut.model_validate(business)
     result.average_rating = round(float(average_rating or 0), 2)
@@ -50,6 +51,10 @@ def serialize_business(
     result.lineage = lineage or []
     result.branches = branches or []
     result.my_role = my_role
+    if not include_internal:
+        result.rejection_reason = None
+        result.article_access_override = None
+        result.article_access_notes = None
     return result
 
 
@@ -59,10 +64,20 @@ def paginate_businesses(
     filters: list,
     page: int,
     page_size: int,
+    *,
+    include_internal: bool = True,
 ) -> BusinessList:
     total = db.scalar(select(func.count(Business.id)).where(*filters)) or 0
     rows = db.execute(stmt.offset((page - 1) * page_size).limit(page_size)).unique().all()
-    items = [serialize_business(business, avg, count) for business, avg, count in rows]
+    items = [
+        serialize_business(
+            business,
+            avg,
+            count,
+            include_internal=include_internal,
+        )
+        for business, avg, count in rows
+    ]
     pages = ceil(total / page_size) if total else 0
     return BusinessList(
         items=items,

@@ -1,0 +1,180 @@
+import json
+
+from starlette.datastructures import Headers, MutableHeaders
+
+
+class RequestBodyTooLarge(Exception):
+    pass
+
+
+def _content_length(scope: dict) -> int | None:
+    value = Headers(scope=scope).get("content-length")
+    if value is None:
+        return None
+    try:
+        length = int(value)
+    except ValueError as exc:
+        raise ValueError("Invalid Content-Length header") from exc
+    if length < 0:
+        raise ValueError("Invalid Content-Length header")
+    return length
+
+
+def _content_type(scope: dict) -> str:
+    value = Headers(scope=scope).get("content-type", "")
+    return value.split(";", 1)[0].strip().lower()
+
+
+def _is_multipart(content_type: str) -> bool:
+    return content_type.startswith("multipart/")
+
+
+def _is_allowed_content_type(content_type: str) -> bool:
+    if content_type in {
+        "application/json",
+        "application/x-www-form-urlencoded",
+    }:
+        return True
+    if content_type.startswith("multipart/"):
+        return True
+    return content_type.startswith("application/") and content_type.endswith(
+        ("/json", "+json")
+    )
+
+
+async def _send_json_error(send, status_code: int, detail: str) -> None:
+    body = json.dumps({"detail": detail}).encode("utf-8")
+    await send(
+        {
+            "type": "http.response.start",
+            "status": status_code,
+            "headers": [
+                (b"content-type", b"application/json"),
+                (b"content-length", str(len(body)).encode("ascii")),
+                (b"connection", b"close"),
+            ],
+        }
+    )
+    await send({"type": "http.response.body", "body": body})
+
+
+class RequestGuardMiddleware:
+    def __init__(
+        self,
+        app,
+        *,
+        json_limit: int,
+        multipart_limit: int,
+    ) -> None:
+        self.app = app
+        self.json_limit = json_limit
+        self.multipart_limit = multipart_limit
+
+    async def __call__(self, scope, receive, send) -> None:
+        if scope["type"] != "http" or scope["method"] not in {
+            "POST",
+            "PUT",
+            "PATCH",
+        }:
+            await self.app(scope, receive, send)
+            return
+
+        content_type = _content_type(scope)
+        limit = (
+            self.multipart_limit
+            if _is_multipart(content_type)
+            else self.json_limit
+        )
+
+        try:
+            content_length = _content_length(scope)
+        except ValueError:
+            await _send_json_error(send, 400, "Invalid Content-Length header")
+            return
+
+        if content_length is not None and content_length > limit:
+            await _send_json_error(send, 413, "Request body is too large")
+            return
+
+        transfer_encoding = Headers(scope=scope).get("transfer-encoding", "")
+        has_body = bool(content_length) or bool(transfer_encoding)
+        if (
+            has_body
+            and content_type
+            and not _is_allowed_content_type(content_type)
+        ):
+            await _send_json_error(
+                send,
+                415,
+                "Unsupported content type",
+            )
+            return
+
+        total = 0
+        response_started = False
+
+        async def limited_receive():
+            nonlocal total
+            message = await receive()
+            if message["type"] == "http.request":
+                total += len(message.get("body", b""))
+                if total > limit:
+                    raise RequestBodyTooLarge
+            return message
+
+        async def tracked_send(message):
+            nonlocal response_started
+            if message["type"] == "http.response.start":
+                response_started = True
+            await send(message)
+
+        try:
+            await self.app(scope, limited_receive, tracked_send)
+        except RequestBodyTooLarge:
+            if not response_started:
+                await _send_json_error(send, 413, "Request body is too large")
+
+
+class SecurityHeadersMiddleware:
+    def __init__(
+        self,
+        app,
+        *,
+        api_prefix: str,
+        hsts: bool,
+    ) -> None:
+        self.app = app
+        self.api_prefix = api_prefix
+        self.hsts = hsts
+
+    async def __call__(self, scope, receive, send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+
+        path = scope.get("path", "")
+
+        async def send_with_headers(message):
+            if message["type"] == "http.response.start":
+                headers = MutableHeaders(scope=message)
+                headers.setdefault("X-Content-Type-Options", "nosniff")
+                headers.setdefault("X-Frame-Options", "DENY")
+                headers.setdefault("Referrer-Policy", "no-referrer")
+                headers.setdefault(
+                    "Permissions-Policy",
+                    "camera=(), microphone=(), geolocation=(), payment=()",
+                )
+                headers.setdefault(
+                    "Content-Security-Policy",
+                    "default-src 'none'; frame-ancestors 'none'; base-uri 'none'",
+                )
+                if self.hsts:
+                    headers.setdefault(
+                        "Strict-Transport-Security",
+                        "max-age=31536000; includeSubDomains",
+                    )
+                if path.startswith(self.api_prefix):
+                    headers.setdefault("Cache-Control", "no-store")
+            await send(message)
+
+        await self.app(scope, receive, send_with_headers)

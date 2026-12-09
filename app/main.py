@@ -1,13 +1,18 @@
+import logging
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from slowapi.errors import RateLimitExceeded
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from app.config import settings
 from app.database import Base, SessionLocal, engine
+from app.middleware import RequestGuardMiddleware, SecurityHeadersMiddleware
 from app.migrations import ensure_schema
 from app.rate_limit import limiter, rate_limit_exceeded_handler
 from app.routers import (
@@ -29,6 +34,18 @@ from app.routers import (
     uploads,
 )
 from app.seed import bootstrap_admin, seed_directory
+
+logger = logging.getLogger("app.errors")
+
+if settings.environment == "production" and "*" in settings.cors_origin_list:
+    raise RuntimeError("CORS_ORIGINS must not contain '*' in production")
+if settings.environment == "production" and "*" in settings.allowed_host_list:
+    raise RuntimeError("ALLOWED_HOSTS must not contain '*' in production")
+if (
+    settings.environment == "production"
+    and settings.secret_key == "change-this-secret-key-in-production"
+):
+    raise RuntimeError("SECRET_KEY must be changed in production")
 
 Base.metadata.create_all(bind=engine)
 ensure_schema(engine)
@@ -78,16 +95,51 @@ app = FastAPI(
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, rate_limit_exceeded_handler)
 
+
+@app.exception_handler(RequestValidationError)
+async def validation_exception_handler(
+    request: Request, exc: RequestValidationError
+) -> JSONResponse:
+    detail = [
+        {key: error[key] for key in ("type", "loc", "msg") if key in error}
+        for error in exc.errors()
+    ]
+    return JSONResponse(status_code=422, content={"detail": detail})
+
+
+@app.exception_handler(Exception)
+async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:
+    logger.exception("Unhandled error on %s %s", request.method, request.url.path)
+    return JSONResponse(
+        status_code=500,
+        content={"detail": "Internal server error"},
+    )
+
 upload_directory = Path(settings.upload_dir)
 upload_directory.mkdir(parents=True, exist_ok=True)
 app.mount("/uploads", StaticFiles(directory=upload_directory), name="uploads")
 
 app.add_middleware(
+    RequestGuardMiddleware,
+    json_limit=settings.max_json_body_bytes,
+    multipart_limit=settings.max_multipart_body_bytes,
+)
+app.add_middleware(
+    TrustedHostMiddleware,
+    allowed_hosts=settings.allowed_host_list,
+)
+app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origin_list,
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type", "Stripe-Signature"],
+    max_age=600,
+)
+app.add_middleware(
+    SecurityHeadersMiddleware,
+    api_prefix=settings.api_prefix,
+    hsts=settings.environment == "production",
 )
 
 for router in (

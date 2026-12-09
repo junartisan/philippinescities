@@ -55,7 +55,7 @@ async def upload_cover_image(
     data = await file.read(settings.max_cover_image_bytes + 1)
     if len(data) > settings.max_cover_image_bytes:
         raise HTTPException(
-            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            status_code=status.HTTP_413_CONTENT_TOO_LARGE,
             detail="Cover image must be 5 MB or smaller",
         )
     if not data:

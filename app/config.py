@@ -1,3 +1,5 @@
+from urllib.parse import urlparse
+
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -12,7 +14,8 @@ class Settings(BaseSettings):
     access_token_expire_minutes: int = 60 * 24 * 7
 
     database_url: str = "sqlite:///./directory.db"
-    cors_origins: str = "*"
+    cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
+    allowed_hosts: str = ""
 
     admin_email: str | None = None
     admin_password: str | None = None
@@ -20,6 +23,8 @@ class Settings(BaseSettings):
     backend_url: str = "http://localhost:8000"
     frontend_url: str = "http://localhost:3000"
     upload_dir: str = "uploads"
+    max_json_body_bytes: int = 2 * 1024 * 1024
+    max_multipart_body_bytes: int = 8 * 1024 * 1024
     max_cover_image_bytes: int = 5 * 1024 * 1024
     google_client_id: str | None = None
     google_client_secret: str | None = None
@@ -73,6 +78,27 @@ class Settings(BaseSettings):
         if self.cors_origins.strip() == "*":
             return ["*"]
         return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
+
+    @property
+    def allowed_host_list(self) -> list[str]:
+        if self.allowed_hosts.strip():
+            return [
+                host.strip()
+                for host in self.allowed_hosts.split(",")
+                if host.strip()
+            ]
+
+        hosts = {"localhost", "127.0.0.1", "testserver"}
+        for url in (self.backend_url, self.frontend_url):
+            hostname = urlparse(url).hostname
+            if not hostname:
+                continue
+            hosts.add(hostname)
+            if hostname.startswith("www."):
+                hosts.add(hostname[4:])
+            elif hostname.count(".") == 1:
+                hosts.add(f"www.{hostname}")
+        return sorted(hosts)
 
 
 settings = Settings()

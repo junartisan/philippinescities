@@ -34,7 +34,11 @@ from app.models import (
 from app.utils import sanitize_post_body
 
 
-class ORMModel(BaseModel):
+class StrictModel(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class ORMModel(StrictModel):
     model_config = ConfigDict(from_attributes=True)
 
 
@@ -79,7 +83,27 @@ def normalize_source_url(value: str | None) -> str | None:
     return candidate
 
 
-class UserRegister(BaseModel):
+def normalize_http_url(value: str | None, label: str = "URL") -> str | None:
+    if value is None:
+        return None
+    candidate = value.strip()
+    if not candidate:
+        return None
+    if candidate.startswith("/") and not candidate.startswith("//"):
+        return candidate
+    parsed = urlparse(candidate)
+    if parsed.scheme:
+        if parsed.scheme.lower() not in {"http", "https"}:
+            raise ValueError(f"{label} must be an http or https address")
+    else:
+        candidate = f"https://{candidate}"
+        parsed = urlparse(candidate)
+    if not parsed.netloc:
+        raise ValueError(f"{label} must be an http or https address")
+    return candidate
+
+
+class UserRegister(StrictModel):
     model_config = ConfigDict(extra="forbid")
 
     email: EmailStr
@@ -152,19 +176,24 @@ class UserRegister(BaseModel):
         return value
 
 
-class UserUpdate(BaseModel):
+class UserUpdate(StrictModel):
     full_name: str | None = Field(default=None, min_length=2, max_length=120)
     phone: str | None = Field(default=None, max_length=30)
     password: str | None = Field(default=None, min_length=8, max_length=128)
 
 
-class AdminUserUpdate(BaseModel):
+class AdminUserUpdate(StrictModel):
     full_name: str | None = Field(default=None, min_length=2, max_length=120)
     email: EmailStr | None = None
     phone: str | None = Field(default=None, max_length=30)
     avatar_url: str | None = Field(default=None, max_length=500)
     is_active: bool | None = None
     email_verified: bool | None = None
+
+    @field_validator("avatar_url")
+    @classmethod
+    def _clean_avatar_url(cls, value: str | None) -> str | None:
+        return normalize_http_url(value, "Avatar URL")
 
 
 class UserOut(ORMModel):
@@ -198,77 +227,85 @@ class UserBrief(ORMModel):
     email: str
 
 
-class RoleUpdate(BaseModel):
+class RoleUpdate(StrictModel):
     role: UserRole | None = None
     roles: list[UserRole] | None = None
 
 
-class Token(BaseModel):
+class MessageOut(StrictModel):
+    message: str
+
+
+class RedirectResolveOut(StrictModel):
+    path: str | None
+
+
+class Token(StrictModel):
     access_token: str
     token_type: str = "bearer"
 
 
-class LoginResponse(BaseModel):
+class LoginResponse(StrictModel):
     access_token: str | None = None
     token_type: str = "bearer"
     mfa_required: bool = False
     challenge_token: str | None = None
 
 
-class TwoFactorCodeRequest(BaseModel):
+class TwoFactorCodeRequest(StrictModel):
     code: str = Field(min_length=6, max_length=64)
 
 
-class TwoFactorSetupOut(BaseModel):
+class TwoFactorSetupOut(StrictModel):
     secret: str
     otpauth_url: str
     qr_data_url: str
 
 
-class TwoFactorEnableOut(BaseModel):
+class TwoFactorEnableOut(StrictModel):
     message: str
     recovery_codes: list[str]
 
 
-class TwoFactorDisableRequest(BaseModel):
+class TwoFactorDisableRequest(StrictModel):
     password: str = Field(min_length=8, max_length=128)
     code: str = Field(min_length=6, max_length=64)
 
 
-class TwoFactorVerifyRequest(BaseModel):
+class TwoFactorVerifyRequest(StrictModel):
     challenge_token: str = Field(min_length=16, max_length=4096)
     code: str = Field(min_length=6, max_length=64)
 
 
-class RegisterResponse(BaseModel):
+class RegisterResponse(StrictModel):
     message: str
     email: EmailStr
 
 
-class EmailVerificationRequest(BaseModel):
+class EmailVerificationRequest(StrictModel):
     token: str = Field(min_length=16, max_length=4096)
 
 
-class ResendVerificationRequest(BaseModel):
+class ResendVerificationRequest(StrictModel):
     email: EmailStr
 
 
-class ForgotPasswordRequest(BaseModel):
+class ForgotPasswordRequest(StrictModel):
     email: EmailStr
 
 
-class ResetPasswordRequest(BaseModel):
+class ResetPasswordRequest(StrictModel):
     token: str = Field(min_length=16, max_length=4096)
     password: str = Field(min_length=8, max_length=128)
 
 
-class CategoryCreate(BaseModel):
+class CategoryCreate(StrictModel):
     name: str = Field(min_length=2, max_length=100)
     description: str | None = Field(default=None, max_length=500)
     parent_id: int | None = None
 
 
-class CategoryUpdate(BaseModel):
+class CategoryUpdate(StrictModel):
     name: str | None = Field(default=None, min_length=2, max_length=100)
     description: str | None = Field(default=None, max_length=500)
     parent_id: int | None = None
@@ -286,13 +323,13 @@ class CategoryOut(ORMModel):
     updated_at: datetime
 
 
-class CityCreate(BaseModel):
+class CityCreate(StrictModel):
     name: str = Field(min_length=2, max_length=120)
     province: str | None = Field(default=None, max_length=120)
     region: str | None = Field(default=None, max_length=120)
 
 
-class CityUpdate(BaseModel):
+class CityUpdate(StrictModel):
     name: str | None = Field(default=None, min_length=2, max_length=120)
     province: str | None = Field(default=None, max_length=120)
     region: str | None = Field(default=None, max_length=120)
@@ -308,7 +345,7 @@ class CityOut(ORMModel):
     updated_at: datetime
 
 
-class BusinessCreate(BaseModel):
+class BusinessCreate(StrictModel):
     name: str = Field(min_length=2, max_length=200)
     description: str | None = Field(default=None, max_length=5000)
     address: str | None = Field(default=None, max_length=300)
@@ -329,8 +366,13 @@ class BusinessCreate(BaseModel):
     def validate_google_maps_url(cls, value: str | None) -> str | None:
         return normalize_google_maps_url(value)
 
+    @field_validator("website", "logo_url")
+    @classmethod
+    def _clean_urls(cls, value: str | None) -> str | None:
+        return normalize_http_url(value, "URL")
 
-class BusinessUpdate(BaseModel):
+
+class BusinessUpdate(StrictModel):
     name: str | None = Field(default=None, min_length=2, max_length=200)
     description: str | None = Field(default=None, max_length=5000)
     address: str | None = Field(default=None, max_length=300)
@@ -351,6 +393,11 @@ class BusinessUpdate(BaseModel):
     def validate_google_maps_url(cls, value: str | None) -> str | None:
         return normalize_google_maps_url(value)
 
+    @field_validator("website", "logo_url")
+    @classmethod
+    def _clean_urls(cls, value: str | None) -> str | None:
+        return normalize_http_url(value, "URL")
+
 
 class BusinessBrief(ORMModel):
     id: int
@@ -369,7 +416,7 @@ class BusinessPhotoOut(ORMModel):
     updated_at: datetime
 
 
-class BusinessPhotoUpdate(BaseModel):
+class BusinessPhotoUpdate(StrictModel):
     caption: str | None = Field(default=None, max_length=200)
     sort_order: int | None = Field(default=None, ge=0, le=999)
     is_primary: bool | None = None
@@ -424,7 +471,7 @@ class FeaturedBusinessOut(BusinessBrief):
     city: CityOut
 
 
-class BusinessList(BaseModel):
+class BusinessList(StrictModel):
     items: list[BusinessOut]
     total: int
     page: int
@@ -432,7 +479,7 @@ class BusinessList(BaseModel):
     pages: int
 
 
-class BusinessCsvImportOut(BaseModel):
+class BusinessCsvImportOut(StrictModel):
     rows: int
     created: int
     updated: int
@@ -448,7 +495,7 @@ class BusinessTeamMemberOut(ORMModel):
     created_at: datetime
 
 
-class BusinessInvitationCreate(BaseModel):
+class BusinessInvitationCreate(StrictModel):
     email: EmailStr
     role: BusinessTeamRole
     message: str | None = Field(default=None, max_length=1000)
@@ -467,15 +514,20 @@ class BusinessInvitationOut(ORMModel):
     token: str | None = None
 
 
-class InvitationAction(BaseModel):
+class InvitationAction(StrictModel):
     token: str = Field(min_length=10, max_length=200)
 
 
-class BusinessVerificationSubmit(BaseModel):
+class BusinessVerificationSubmit(StrictModel):
     method: BusinessVerificationMethod
     reference: str | None = Field(default=None, max_length=500)
     document_url: str | None = Field(default=None, max_length=500)
     notes: str | None = Field(default=None, max_length=1000)
+
+    @field_validator("document_url")
+    @classmethod
+    def _clean_document_url(cls, value: str | None) -> str | None:
+        return normalize_http_url(value, "Document URL")
 
 
 class BusinessVerificationOut(ORMModel):
@@ -492,20 +544,20 @@ class BusinessVerificationOut(ORMModel):
     reviewed_at: datetime | None
 
 
-class BusinessVerificationDecision(BaseModel):
+class BusinessVerificationDecision(StrictModel):
     admin_notes: str | None = Field(default=None, max_length=1000)
 
 
-class BusinessReject(BaseModel):
+class BusinessReject(StrictModel):
     reason: str | None = Field(default=None, max_length=500)
 
 
-class ClaimCreate(BaseModel):
+class ClaimCreate(StrictModel):
     business_id: int
     message: str | None = Field(default=None, max_length=1000)
 
 
-class ClaimDecision(BaseModel):
+class ClaimDecision(StrictModel):
     admin_notes: str | None = Field(default=None, max_length=1000)
 
 
@@ -523,12 +575,12 @@ class ClaimOut(ORMModel):
     reviewed_at: datetime | None
 
 
-class ReviewCreate(BaseModel):
+class ReviewCreate(StrictModel):
     rating: int = Field(ge=1, le=5)
     comment: str | None = Field(default=None, max_length=2000)
 
 
-class ReviewUpdate(BaseModel):
+class ReviewUpdate(StrictModel):
     rating: int | None = Field(default=None, ge=1, le=5)
     comment: str | None = Field(default=None, max_length=2000)
 
@@ -547,7 +599,7 @@ class AdminReviewOut(ReviewOut):
     business: BusinessBrief
 
 
-class ArticleCreate(BaseModel):
+class ArticleCreate(StrictModel):
     title: str = Field(min_length=3, max_length=200)
     summary: str | None = Field(default=None, max_length=500)
     body: str = Field(min_length=10, max_length=200000)
@@ -557,8 +609,13 @@ class ArticleCreate(BaseModel):
     event_ends_at: datetime | None = None
     is_published: bool = True
 
+    @field_validator("cover_image_url")
+    @classmethod
+    def _clean_cover_image_url(cls, value: str | None) -> str | None:
+        return normalize_http_url(value, "Cover image URL")
 
-class ArticleUpdate(BaseModel):
+
+class ArticleUpdate(StrictModel):
     title: str | None = Field(default=None, min_length=3, max_length=200)
     summary: str | None = Field(default=None, max_length=500)
     body: str | None = Field(default=None, min_length=10, max_length=200000)
@@ -567,6 +624,11 @@ class ArticleUpdate(BaseModel):
     event_starts_at: datetime | None = None
     event_ends_at: datetime | None = None
     is_published: bool | None = None
+
+    @field_validator("cover_image_url")
+    @classmethod
+    def _clean_cover_image_url(cls, value: str | None) -> str | None:
+        return normalize_http_url(value, "Cover image URL")
 
 
 class ArticleOut(ORMModel):
@@ -588,7 +650,7 @@ class ArticleOut(ORMModel):
     updated_at: datetime
 
 
-class ArticleList(BaseModel):
+class ArticleList(StrictModel):
     items: list[ArticleOut]
     total: int
     page: int
@@ -596,12 +658,12 @@ class ArticleList(BaseModel):
     pages: int
 
 
-class BlogCategoryCreate(BaseModel):
+class BlogCategoryCreate(StrictModel):
     name: str = Field(min_length=2, max_length=100)
     description: str | None = Field(default=None, max_length=500)
 
 
-class BlogCategoryUpdate(BaseModel):
+class BlogCategoryUpdate(StrictModel):
     name: str | None = Field(default=None, min_length=2, max_length=100)
     description: str | None = Field(default=None, max_length=500)
 
@@ -628,7 +690,7 @@ class CityPostOptionOut(ORMModel):
     parent_id: int | None
 
 
-class CityPostCreate(BaseModel):
+class CityPostCreate(StrictModel):
     city_id: int | None = None
     blog_category_id: int | None = None
     parent_id: int | None = None
@@ -647,8 +709,13 @@ class CityPostCreate(BaseModel):
     def _clean_source_url(cls, value: str | None) -> str | None:
         return normalize_source_url(value)
 
+    @field_validator("cover_image_url")
+    @classmethod
+    def _clean_cover_image_url(cls, value: str | None) -> str | None:
+        return normalize_http_url(value, "Cover image URL")
 
-class CityPostUpdate(BaseModel):
+
+class CityPostUpdate(StrictModel):
     city_id: int | None = Field(default=None)
     blog_category_id: int | None = None
     parent_id: int | None = None
@@ -666,6 +733,11 @@ class CityPostUpdate(BaseModel):
     @classmethod
     def _clean_source_url(cls, value: str | None) -> str | None:
         return normalize_source_url(value)
+
+    @field_validator("cover_image_url")
+    @classmethod
+    def _clean_cover_image_url(cls, value: str | None) -> str | None:
+        return normalize_http_url(value, "Cover image URL")
 
 
 class CityPostOut(ORMModel):
@@ -700,7 +772,7 @@ class CityPostOut(ORMModel):
         return sanitize_post_body(value)
 
 
-class CityPostList(BaseModel):
+class CityPostList(StrictModel):
     items: list[CityPostOut]
     total: int
     page: int
@@ -738,7 +810,7 @@ class CityPostPublicOut(ORMModel):
         return sanitize_post_body(value)
 
 
-class CityPostPublicList(BaseModel):
+class CityPostPublicList(StrictModel):
     items: list[CityPostPublicOut]
     total: int
     page: int
@@ -746,7 +818,7 @@ class CityPostPublicList(BaseModel):
     pages: int
 
 
-class CityPostCommentCreate(BaseModel):
+class CityPostCommentCreate(StrictModel):
     body: str = Field(min_length=1, max_length=2000)
 
 
@@ -759,25 +831,25 @@ class CityPostCommentOut(ORMModel):
     updated_at: datetime
 
 
-class CityPostReviewDecision(BaseModel):
+class CityPostReviewDecision(StrictModel):
     admin_notes: str | None = Field(default=None, max_length=1000)
 
 
-class BlogContributorApply(BaseModel):
+class BlogContributorApply(StrictModel):
     message: str | None = Field(default=None, max_length=2000)
     city_ids: list[int] = Field(min_length=1, max_length=20)
 
 
-class BlogContributorDecision(BaseModel):
+class BlogContributorDecision(StrictModel):
     admin_notes: str | None = Field(default=None, max_length=1000)
     city_ids: list[int] | None = Field(default=None, max_length=20)
 
 
-class BlogContributorCitiesUpdate(BaseModel):
+class BlogContributorCitiesUpdate(StrictModel):
     city_ids: list[int] = Field(default_factory=list, max_length=20)
 
 
-class BlogContributorProfileUpdate(BaseModel):
+class BlogContributorProfileUpdate(StrictModel):
     headline: str | None = Field(default=None, max_length=120)
     bio: str | None = Field(default=None, max_length=1000)
     credentials: str | None = Field(default=None, max_length=1000)
@@ -798,7 +870,7 @@ class BlogContributorProfileOut(ORMModel):
     updated_at: datetime
 
 
-class WriterCredentialOut(BaseModel):
+class WriterCredentialOut(StrictModel):
     user_id: int
     full_name: str
     avatar_url: str | None
@@ -824,7 +896,7 @@ class BlogContributorOut(ORMModel):
     updated_at: datetime
 
 
-class BlogContributorStatusOut(BaseModel):
+class BlogContributorStatusOut(StrictModel):
     status: BlogContributorStatus | None
     message: str | None
     admin_notes: str | None
@@ -833,7 +905,7 @@ class BlogContributorStatusOut(BaseModel):
     cities: list[CityOut]
 
 
-class ContributorPostCreate(BaseModel):
+class ContributorPostCreate(StrictModel):
     city_id: int | None = None
     blog_category_id: int | None = None
     parent_id: int | None = None
@@ -846,8 +918,13 @@ class ContributorPostCreate(BaseModel):
     event_ends_at: datetime | None = None
     submit_for_review: bool = True
 
+    @field_validator("cover_image_url")
+    @classmethod
+    def _clean_cover_image_url(cls, value: str | None) -> str | None:
+        return normalize_http_url(value, "Cover image URL")
 
-class ContributorPostUpdate(BaseModel):
+
+class ContributorPostUpdate(StrictModel):
     city_id: int | None = None
     blog_category_id: int | None = None
     parent_id: int | None = None
@@ -860,19 +937,24 @@ class ContributorPostUpdate(BaseModel):
     event_ends_at: datetime | None = None
     submit_for_review: bool | None = None
 
+    @field_validator("cover_image_url")
+    @classmethod
+    def _clean_cover_image_url(cls, value: str | None) -> str | None:
+        return normalize_http_url(value, "Cover image URL")
 
-class ManualPaymentCreate(BaseModel):
+
+class ManualPaymentCreate(StrictModel):
     method: PaymentMethod
     reference: str | None = Field(default=None, max_length=255)
     notes: str | None = Field(default=None, max_length=2000)
 
 
-class ManualPaymentDecision(BaseModel):
+class ManualPaymentDecision(StrictModel):
     paid_until: datetime | None = None
     admin_notes: str | None = Field(default=None, max_length=1000)
 
 
-class ManualPaymentReject(BaseModel):
+class ManualPaymentReject(StrictModel):
     admin_notes: str | None = Field(default=None, max_length=1000)
 
 
@@ -893,19 +975,19 @@ class ManualPaymentOut(ORMModel):
     updated_at: datetime
 
 
-class FeaturedRequestCreate(BaseModel):
+class FeaturedRequestCreate(StrictModel):
     payment_method: FeaturedPaymentMethod
     message: str | None = Field(default=None, max_length=1000)
     payment_reference: str | None = Field(default=None, max_length=255)
     payment_notes: str | None = Field(default=None, max_length=2000)
 
 
-class FeaturedRequestDecision(BaseModel):
+class FeaturedRequestDecision(StrictModel):
     featured_until: datetime | None = None
     admin_notes: str | None = Field(default=None, max_length=1000)
 
 
-class FeaturedRequestReject(BaseModel):
+class FeaturedRequestReject(StrictModel):
     admin_notes: str | None = Field(default=None, max_length=1000)
 
 
@@ -928,12 +1010,12 @@ class FeaturedRequestOut(ORMModel):
     updated_at: datetime
 
 
-class FeaturedCheckoutOut(BaseModel):
+class FeaturedCheckoutOut(StrictModel):
     request: FeaturedRequestOut
     checkout_url: str
 
 
-class FeaturedStatusOut(BaseModel):
+class FeaturedStatusOut(StrictModel):
     business_id: int
     is_featured: bool
     featured_until: datetime | None
@@ -943,21 +1025,21 @@ class FeaturedStatusOut(BaseModel):
     plan_name: str
 
 
-class BillingConfigOut(BaseModel):
+class BillingConfigOut(StrictModel):
     enabled: bool
     plan_name: str
 
 
-class SubscriptionApprove(BaseModel):
+class SubscriptionApprove(StrictModel):
     paid_until: datetime | None = None
     admin_notes: str | None = Field(default=None, max_length=1000)
 
 
-class SubscriptionDisapprove(BaseModel):
+class SubscriptionDisapprove(StrictModel):
     admin_notes: str | None = Field(default=None, max_length=1000)
 
 
-class BillingStatusOut(BaseModel):
+class BillingStatusOut(StrictModel):
     business_id: int
     is_paid: bool
     subscription_status: str | None
@@ -972,7 +1054,7 @@ class BillingStatusOut(BaseModel):
     has_customer: bool
 
 
-class AccountBillingBusinessOut(BaseModel):
+class AccountBillingBusinessOut(StrictModel):
     business: ArticleBusinessOut
     article: BillingStatusOut
     featured: FeaturedStatusOut
@@ -980,7 +1062,7 @@ class AccountBillingBusinessOut(BaseModel):
     featured_requests: list[FeaturedRequestOut]
 
 
-class AccountBillingOut(BaseModel):
+class AccountBillingOut(StrictModel):
     has_stripe_customer: bool
     article_stripe_enabled: bool
     featured_stripe_enabled: bool
@@ -992,24 +1074,24 @@ class AccountBillingOut(BaseModel):
     businesses: list[AccountBillingBusinessOut]
 
 
-class CheckoutSessionOut(BaseModel):
+class CheckoutSessionOut(StrictModel):
     checkout_url: str
 
 
-class PortalSessionOut(BaseModel):
+class PortalSessionOut(StrictModel):
     portal_url: str
 
 
-class OAuthExchangeRequest(BaseModel):
+class OAuthExchangeRequest(StrictModel):
     code: str = Field(min_length=10, max_length=2000)
 
 
-class OAuthProviders(BaseModel):
+class OAuthProviders(StrictModel):
     google: bool
     facebook: bool
 
 
-class AdminStats(BaseModel):
+class AdminStats(StrictModel):
     users: int
     businesses: int
     pending_businesses: int

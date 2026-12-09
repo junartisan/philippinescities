@@ -8,6 +8,7 @@ import time
 from datetime import timedelta
 
 import pyotp
+import pytest
 
 from app.config import settings
 from app.database import SessionLocal
@@ -848,6 +849,27 @@ def test_admin_subscription_approval_flow(client):
     assert locked_billing.json()["is_paid"] is False
     assert locked_billing.json()["article_access_override"] == "rejected"
     assert locked_billing.json()["article_access_notes"] == "Payment could not be verified"
+
+    public_detail = client.get(f"/api/businesses/{business_id}")
+    assert public_detail.status_code == 200
+    assert public_detail.json()["article_access_override"] is None
+    assert public_detail.json()["article_access_notes"] is None
+    public_list = client.get("/api/businesses?search=Admin Subscription Cafe")
+    assert public_list.status_code == 200
+    public_item = next(
+        item for item in public_list.json()["items"] if item["id"] == business_id
+    )
+    assert public_item["article_access_override"] is None
+    assert public_item["article_access_notes"] is None
+    owner_detail = client.get(
+        f"/api/businesses/{business_id}", headers=owner_headers
+    )
+    assert owner_detail.status_code == 200
+    assert owner_detail.json()["article_access_override"] == "rejected"
+    assert (
+        owner_detail.json()["article_access_notes"] == "Payment could not be verified"
+    )
+
     assert client.get(f"/api/articles?business_id={business_id}").json()["total"] == 0
     assert client.get(f"/api/articles/{article_slug}").status_code == 404
 
@@ -2516,6 +2538,19 @@ def test_registration_validates_payload(client):
         assert response.status_code == 422, response.text
 
 
+def test_validation_errors_do_not_echo_submitted_values(client):
+    response = client.post(
+        "/api/auth/register",
+        json={
+            "email": "validation-leak@example.com",
+            "password": "Zz9!x",
+            "full_name": "Validation Leak",
+        },
+    )
+    assert response.status_code == 422
+    assert "Zz9!x" not in response.text
+
+
 def test_registration_normalizes_valid_payload(client):
     response = client.post(
         "/api/auth/register",
@@ -2967,3 +3002,84 @@ def test_admin_user_profile_management(client):
         retained_business = db.get(Business, owned_business.json()["id"])
         assert retained_business is not None
         assert retained_business.owner_id is None
+
+
+def test_api_rejects_untrusted_hosts(client):
+    response = client.get("/api/health", headers={"host": "evil.example"})
+    assert response.status_code == 400
+
+
+def test_api_adds_security_headers(client):
+    response = client.get("/api/health")
+    assert response.status_code == 200
+    assert response.headers["x-content-type-options"] == "nosniff"
+    assert response.headers["x-frame-options"] == "DENY"
+    assert response.headers["referrer-policy"] == "no-referrer"
+    assert "default-src 'none'" in response.headers["content-security-policy"]
+
+    auth_response = client.get("/api/auth/oauth/providers")
+    assert auth_response.headers["cache-control"] == "no-store"
+
+
+def test_api_restricts_cors_origins(client):
+    allowed = client.options(
+        "/api/health",
+        headers={
+            "origin": "http://localhost:3000",
+            "access-control-request-method": "GET",
+        },
+    )
+    assert allowed.status_code == 200
+    assert allowed.headers["access-control-allow-origin"] == "http://localhost:3000"
+
+    denied = client.options(
+        "/api/health",
+        headers={
+            "origin": "https://evil.example",
+            "access-control-request-method": "GET",
+        },
+    )
+    assert "access-control-allow-origin" not in denied.headers
+
+
+def test_api_rejects_unsupported_content_types(client):
+    response = client.post(
+        "/api/auth/forgot-password",
+        content=b'{"email":"person@example.com"}',
+        headers={"content-type": "text/plain"},
+    )
+    assert response.status_code == 415
+    assert response.json()["detail"] == "Unsupported content type"
+
+
+def test_api_rejects_oversized_json_bodies(client):
+    body = b'{"email":"' + b"a" * settings.max_json_body_bytes + b'@example.com"}'
+    response = client.post(
+        "/api/auth/forgot-password",
+        content=body,
+        headers={"content-type": "application/json"},
+    )
+    assert response.status_code == 413
+    assert response.json()["detail"] == "Request body is too large"
+
+
+def test_api_rejects_unknown_payload_fields(client):
+    response = client.post(
+        "/api/auth/forgot-password",
+        json={"email": "person@example.com", "is_admin": True},
+    )
+    assert response.status_code == 422
+
+
+def test_api_rejects_unsafe_url_fields():
+    from pydantic import ValidationError
+
+    from app.schemas import BusinessCreate
+
+    with pytest.raises(ValidationError):
+        BusinessCreate(
+            name="Unsafe Business",
+            category_id=1,
+            city_id=1,
+            website="javascript:alert(1)",
+        )

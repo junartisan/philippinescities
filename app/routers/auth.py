@@ -35,6 +35,7 @@ from app.schemas import (
     EmailVerificationRequest,
     ForgotPasswordRequest,
     LoginResponse,
+    MessageOut,
     OAuthExchangeRequest,
     OAuthProviders,
     RegisterResponse,
@@ -159,7 +160,7 @@ def login(
     return _login_response(user)
 
 
-@router.post("/verify-email")
+@router.post("/verify-email", response_model=MessageOut)
 def verify_email(payload: EmailVerificationRequest, db: Session = Depends(get_db)):
     user_id = decode_email_verification_token(payload.token)
     user = db.get(User, user_id)
@@ -169,10 +170,10 @@ def verify_email(payload: EmailVerificationRequest, db: Session = Depends(get_db
         user.email_verified_at = utcnow()
         db.add(user)
         db.commit()
-    return {"message": "Email confirmed. You can now log in."}
+    return MessageOut(message="Email confirmed. You can now log in.")
 
 
-@router.post("/resend-verification")
+@router.post("/resend-verification", response_model=MessageOut)
 def resend_verification(
     payload: ResendVerificationRequest,
     request: Request,
@@ -182,7 +183,7 @@ def resend_verification(
     guard_email_request(db, request, email, "resend-verification")
     user = db.scalar(select(User).where(User.email == email))
     if user is None or user.email_verified_at is not None or not user.is_active:
-        return {"message": "If an unconfirmed account exists, a confirmation email has been sent."}
+        return MessageOut(message="If an unconfirmed account exists, a confirmation email has been sent.")
     token = create_email_verification_token(user.id)
     try:
         send_verification_email(user.email, user.full_name, token)
@@ -191,7 +192,7 @@ def resend_verification(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Unable to send confirmation email. Please try again later.",
         )
-    return {"message": "If an unconfirmed account exists, a confirmation email has been sent."}
+    return MessageOut(message="If an unconfirmed account exists, a confirmation email has been sent.")
 
 
 @router.post("/2fa/setup", response_model=TwoFactorSetupOut)
@@ -251,7 +252,7 @@ def enable_two_factor(
     )
 
 
-@router.post("/2fa/disable")
+@router.post("/2fa/disable", response_model=MessageOut)
 def disable_two_factor(
     payload: TwoFactorDisableRequest,
     user: User = Depends(get_current_active_user),
@@ -285,7 +286,7 @@ def disable_two_factor(
     user.totp_recovery_codes = None
     db.add(user)
     db.commit()
-    return {"message": "Two-step verification disabled."}
+    return MessageOut(message="Two-step verification disabled.")
 
 
 @router.post("/2fa/verify", response_model=Token)
@@ -325,7 +326,7 @@ def verify_two_factor_login(
     return Token(access_token=create_access_token(str(user.id)))
 
 
-@router.post("/forgot-password")
+@router.post("/forgot-password", response_model=MessageOut)
 def forgot_password(
     payload: ForgotPasswordRequest,
     request: Request,
@@ -334,7 +335,7 @@ def forgot_password(
     email = payload.email.strip().lower()
     guard_email_request(db, request, email, "forgot-password")
     user = db.scalar(select(User).where(User.email == email))
-    generic = {"message": "If an account exists for that email, a password reset link has been sent."}
+    generic = MessageOut(message="If an account exists for that email, a password reset link has been sent.")
     if user is None or not user.is_active:
         return generic
     token = create_password_reset_token(user.id)
@@ -346,11 +347,11 @@ def forgot_password(
             detail="Unable to send password reset email. Please try again later.",
         )
     if not sent and settings.environment != "production":
-        return {"message": "SMTP is not configured. Password reset email was not sent in this environment."}
+        return MessageOut(message="SMTP is not configured. Password reset email was not sent in this environment.")
     return generic
 
 
-@router.post("/reset-password")
+@router.post("/reset-password", response_model=MessageOut)
 def reset_password(payload: ResetPasswordRequest, db: Session = Depends(get_db)):
     user_id = decode_password_reset_token(payload.token)
     user = db.get(User, user_id)
@@ -359,7 +360,7 @@ def reset_password(payload: ResetPasswordRequest, db: Session = Depends(get_db))
     user.hashed_password = hash_password(payload.password)
     db.add(user)
     db.commit()
-    return {"message": "Password reset successful. You can now log in."}
+    return MessageOut(message="Password reset successful. You can now log in.")
 
 
 def _frontend_redirect(**params: str) -> RedirectResponse:
