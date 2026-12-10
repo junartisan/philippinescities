@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { MapPin, Pencil, Plus, Shapes, Tags, Trash2, X } from "lucide-react";
+import { MapPin, Pencil, Plus, Shapes, Trash2, X } from "lucide-react";
 import { api, errorMessage } from "@/lib/api";
 import { CategoryIcon } from "@/components/category-icon";
 import {
@@ -14,7 +14,7 @@ import {
   selectClass,
   Spinner,
 } from "@/components/ui";
-import type { BlogCategory, Category, City } from "@/lib/types";
+import type { Category, City } from "@/lib/types";
 
 type CategoryFormState = {
   name: string;
@@ -27,19 +27,14 @@ const emptyCategory: CategoryFormState = {
   description: "",
   parent_id: null,
 };
-const emptyBlogCategory = { name: "", description: "" };
 const emptyCity = { name: "", province: "", region: "" };
 
 export default function AdminTaxonomyPage() {
   const [categories, setCategories] = useState<Category[]>([]);
-  const [blogCategories, setBlogCategories] = useState<BlogCategory[]>([]);
   const [cities, setCities] = useState<City[]>([]);
   const [categoryForm, setCategoryForm] = useState(emptyCategory);
-  const [blogCategoryForm, setBlogCategoryForm] = useState(emptyBlogCategory);
   const [cityForm, setCityForm] = useState(emptyCity);
   const [editingCategory, setEditingCategory] = useState<Category | null>(null);
-  const [editingBlogCategory, setEditingBlogCategory] =
-    useState<BlogCategory | null>(null);
   const [editingCity, setEditingCity] = useState<City | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState("");
@@ -48,13 +43,11 @@ export default function AdminTaxonomyPage() {
 
   const load = useCallback(async () => {
     try {
-      const [categoryList, blogCategoryList, cityList] = await Promise.all([
+      const [categoryList, cityList] = await Promise.all([
         api<Category[]>("/api/categories"),
-        api<BlogCategory[]>("/api/blog-categories"),
         api<City[]>("/api/cities"),
       ]);
       setCategories(categoryList);
-      setBlogCategories(blogCategoryList);
       setCities(cityList);
       setError("");
     } catch (err) {
@@ -91,40 +84,6 @@ export default function AdminTaxonomyPage() {
       setNotice(editingCategory ? "Category updated." : "Category created.");
       setCategoryForm(emptyCategory);
       setEditingCategory(null);
-      await load();
-    } catch (err) {
-      setError(errorMessage(err));
-    } finally {
-      setBusy("");
-    }
-  }
-
-  async function submitBlogCategory(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const name = blogCategoryForm.name.trim();
-    if (name.length < 2) return;
-    setBusy("blog-category");
-    setNotice("");
-    try {
-      await api(
-        editingBlogCategory
-          ? `/api/admin/blog-categories/${editingBlogCategory.id}`
-          : "/api/admin/blog-categories",
-        {
-          method: editingBlogCategory ? "PATCH" : "POST",
-          body: {
-            name,
-            description: blogCategoryForm.description.trim() || null,
-          },
-        },
-      );
-      setNotice(
-        editingBlogCategory
-          ? "Blog category updated."
-          : "Blog category created.",
-      );
-      setBlogCategoryForm(emptyBlogCategory);
-      setEditingBlogCategory(null);
       await load();
     } catch (err) {
       setError(errorMessage(err));
@@ -178,33 +137,6 @@ export default function AdminTaxonomyPage() {
     }
   }
 
-  async function removeBlogCategory(category: BlogCategory) {
-    if (
-      !window.confirm(
-        `Delete the blog category "${category.name}"? Categories still used by posts cannot be deleted.`,
-      )
-    ) {
-      return;
-    }
-    setBusy(`blog-category-${category.id}`);
-    setNotice("");
-    try {
-      await api(`/api/admin/blog-categories/${category.id}`, {
-        method: "DELETE",
-      });
-      if (editingBlogCategory?.id === category.id) {
-        setEditingBlogCategory(null);
-        setBlogCategoryForm(emptyBlogCategory);
-      }
-      setNotice("Blog category deleted.");
-      await load();
-    } catch (err) {
-      setError(errorMessage(err));
-    } finally {
-      setBusy("");
-    }
-  }
-
   async function removeCity(city: City) {
     if (
       !window.confirm(
@@ -240,15 +172,6 @@ export default function AdminTaxonomyPage() {
     setError("");
   }
 
-  function editBlogCategory(category: BlogCategory) {
-    setEditingBlogCategory(category);
-    setBlogCategoryForm({
-      name: category.name,
-      description: category.description ?? "",
-    });
-    setError("");
-  }
-
   function editCity(city: City) {
     setEditingCity(city);
     setCityForm({
@@ -275,8 +198,8 @@ export default function AdminTaxonomyPage() {
           Categories & cities
         </h2>
         <p className="mt-1 text-sm text-slate-500">
-          Keep the filters current. Business categories, blog categories, or
-          cities that are still in use cannot be deleted.
+          Keep the filters current. Business categories or cities that are still
+          in use cannot be deleted.
         </p>
       </div>
 
@@ -586,143 +509,6 @@ export default function AdminTaxonomyPage() {
                       )}
                     >
                       {busy === `city-${city.id}` ? (
-                        <Spinner className="h-3.5 w-3.5" />
-                      ) : (
-                        <Trash2 className="h-3.5 w-3.5" />
-                      )}
-                    </button>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-        <section className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
-          <div className="flex items-center gap-2">
-            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-violet-50 text-violet-700">
-              <Tags className="h-4 w-4" />
-            </span>
-            <div>
-              <h3 className="text-sm font-semibold text-slate-900">
-                Blog categories
-              </h3>
-              <p className="text-xs text-slate-500">
-                {blogCategories.length} categories
-              </p>
-            </div>
-          </div>
-
-          <form onSubmit={submitBlogCategory} className="mt-4 space-y-3">
-            <Field label="Name" htmlFor="blog-category-name">
-              <input
-                id="blog-category-name"
-                className={inputClass}
-                value={blogCategoryForm.name}
-                onChange={(event) =>
-                  setBlogCategoryForm((previous) => ({
-                    ...previous,
-                    name: event.target.value,
-                  }))
-                }
-                placeholder="e.g. Local news"
-                maxLength={100}
-                required
-                minLength={2}
-              />
-            </Field>
-            <Field label="Description" htmlFor="blog-category-description">
-              <input
-                id="blog-category-description"
-                className={inputClass}
-                value={blogCategoryForm.description}
-                onChange={(event) =>
-                  setBlogCategoryForm((previous) => ({
-                    ...previous,
-                    description: event.target.value,
-                  }))
-                }
-                placeholder="Optional short description"
-                maxLength={500}
-              />
-            </Field>
-            <div className="flex gap-2">
-              <button
-                type="submit"
-                disabled={busy === "blog-category"}
-                className={buttonClass("primary", "sm")}
-              >
-                {busy === "blog-category" ? (
-                  <Spinner className="h-3.5 w-3.5" />
-                ) : editingBlogCategory ? (
-                  <Pencil className="h-3.5 w-3.5" />
-                ) : (
-                  <Plus className="h-3.5 w-3.5" />
-                )}
-                {editingBlogCategory ? "Save category" : "Add category"}
-              </button>
-              {editingBlogCategory ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setEditingBlogCategory(null);
-                    setBlogCategoryForm(emptyBlogCategory);
-                  }}
-                  className={buttonClass("ghost", "sm")}
-                >
-                  <X className="h-3.5 w-3.5" />
-                  Cancel
-                </button>
-              ) : null}
-            </div>
-          </form>
-
-          {blogCategories.length === 0 ? (
-            <div className="mt-5">
-              <EmptyState
-                icon={<Tags className="h-5 w-5" />}
-                title="No blog categories yet"
-                description="Add the first city blog category above."
-              />
-            </div>
-          ) : (
-            <ul className="mt-5 divide-y divide-stone-100 border-t border-stone-100">
-              {blogCategories.map((category) => (
-                <li
-                  key={category.id}
-                  className="flex items-center justify-between gap-3 py-3"
-                >
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-medium text-slate-800">
-                      {category.name}
-                    </p>
-                    <p className="truncate text-xs text-slate-400">
-                      /{category.slug}
-                      {category.description
-                        ? ` · ${category.description}`
-                        : ""}
-                    </p>
-                  </div>
-                  <div className="flex shrink-0 items-center gap-1">
-                    <button
-                      type="button"
-                      onClick={() => editBlogCategory(category)}
-                      aria-label={`Edit ${category.name}`}
-                      className={buttonClass("ghost", "sm")}
-                    >
-                      <Pencil className="h-3.5 w-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => removeBlogCategory(category)}
-                      disabled={busy === `blog-category-${category.id}`}
-                      aria-label={`Delete ${category.name}`}
-                      className={buttonClass(
-                        "ghost",
-                        "sm",
-                        "text-rose-600 hover:bg-rose-50 hover:text-rose-700",
-                      )}
-                    >
-                      {busy === `blog-category-${category.id}` ? (
                         <Spinner className="h-3.5 w-3.5" />
                       ) : (
                         <Trash2 className="h-3.5 w-3.5" />

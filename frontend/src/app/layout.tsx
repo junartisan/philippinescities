@@ -4,10 +4,13 @@ import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { AuthProvider } from "@/components/auth-provider";
 import { AdsenseScript } from "@/components/adsense";
+import { AnalyticsScript } from "@/components/analytics";
+import { SiteSettingsProvider } from "@/components/site-settings-provider";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { StructuredData } from "@/components/structured-data";
 import { buildMetadata, SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/seo";
+import { getPublicSiteSettings } from "@/lib/site-settings";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -55,27 +58,32 @@ const organizationSchema = {
   description: SITE_DESCRIPTION,
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default async function RootLayout({ children }: LayoutProps<"/">) {
+  const siteSettings = await getPublicSiteSettings();
+
   return (
     <html lang="en">
       <body
         className={`${geistSans.variable} ${geistMono.variable} font-sans antialiased`}
       >
         <StructuredData data={[websiteSchema, organizationSchema]} />
-        <AdsenseScript />
-        <AuthProvider>
-          <div className="flex min-h-screen flex-col bg-stone-50">
-            <Suspense
-              fallback={
-                <div className="h-16 border-b border-stone-200 bg-stone-50" />
-              }
-            >
-              <SiteHeader />
-            </Suspense>
-            <main className="flex-1">{children}</main>
-            <SiteFooter />
-          </div>
-        </AuthProvider>
+        <SiteSettingsProvider value={siteSettings}>
+          <AnalyticsScript />
+          <AdsenseScript />
+          <AuthProvider>
+            <div className="flex min-h-screen flex-col bg-stone-50">
+              <Suspense
+                fallback={
+                  <div className="h-16 border-b border-stone-200 bg-stone-50" />
+                }
+              >
+                <SiteHeader />
+              </Suspense>
+              <main className="flex-1">{children}</main>
+              <SiteFooter />
+            </div>
+          </AuthProvider>
+        </SiteSettingsProvider>
       </body>
     </html>
   );

@@ -1104,3 +1104,23 @@ class AdminStats(StrictModel):
     reviews: int
     categories: int
     cities: int
+
+
+class SiteSettingOut(StrictModel):
+    google_analytics_id: str | None = None
+    google_adsense_client: str | None = None
+    google_adsense_slot: str | None = None
+
+
+class SiteSettingUpdate(StrictModel):
+    google_analytics_id: str | None = Field(default=None, max_length=100)
+    google_adsense_client: str | None = Field(default=None, max_length=100)
+    google_adsense_slot: str | None = Field(default=None, max_length=100)
+
+    @field_validator("google_analytics_id", "google_adsense_client", "google_adsense_slot")
+    @classmethod
+    def _clean_optional(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        value = value.strip()
+        return value or None

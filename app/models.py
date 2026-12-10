@@ -748,6 +748,14 @@ class CityPostComment(TimestampMixin, Base):
     user: Mapped[User] = relationship(back_populates="city_post_comments")
 
 
+
+class SiteSetting(TimestampMixin, Base):
+    __tablename__ = "site_settings"
+
+    key: Mapped[str] = mapped_column(String(100), primary_key=True)
+    value: Mapped[str | None] = mapped_column(Text)
+
+
 class BlogContributorProfile(TimestampMixin, Base):
     __tablename__ = "blog_contributor_profiles"
 

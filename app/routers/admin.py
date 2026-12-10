@@ -35,6 +35,7 @@ from app.models import (
     ManualPayment,
     PaymentStatus,
     Review,
+    SiteSetting,
     User,
     UserRole,
     UserRoleAssignment,
@@ -45,6 +46,8 @@ from app.roles import effective_roles, has_role, set_roles
 from app.schemas import (
     AdminReviewOut,
     AdminStats,
+    SiteSettingOut,
+    SiteSettingUpdate,
     AdminUserUpdate,
     ArticleList,
     BusinessBrief,
@@ -87,6 +90,50 @@ from app.utils import (
 )
 
 router = APIRouter(prefix="/admin", tags=["Admin"])
+
+SITE_SETTING_KEYS = {
+    "google_analytics_id",
+    "google_adsense_client",
+    "google_adsense_slot",
+}
+
+
+def _site_settings_map(db: Session) -> dict[str, str | None]:
+    rows = db.scalars(select(SiteSetting).where(SiteSetting.key.in_(SITE_SETTING_KEYS))).all()
+    data = {row.key: row.value for row in rows}
+    return {key: data.get(key) for key in SITE_SETTING_KEYS}
+
+
+@router.get("/settings", response_model=SiteSettingOut)
+def get_site_settings(
+    _: User = Depends(get_current_admin),
+    db: Session = Depends(get_db),
+):
+    return SiteSettingOut(**_site_settings_map(db))
+
+
+@router.patch("/settings", response_model=SiteSettingOut)
+def update_site_settings(
+    payload: SiteSettingUpdate,
+    _: User = Depends(get_current_admin),
+    db: Session = Depends(get_db),
+):
+    for key, value in payload.model_dump(exclude_unset=True).items():
+        if key not in SITE_SETTING_KEYS:
+            continue
+        setting = db.get(SiteSetting, key)
+        if value is None:
+            if setting is not None:
+                db.delete(setting)
+            continue
+        if setting is None:
+            setting = SiteSetting(key=key, value=value)
+            db.add(setting)
+        else:
+            setting.value = value
+            db.add(setting)
+    db.commit()
+    return SiteSettingOut(**_site_settings_map(db))
 
 BUSINESS_CSV_HEADERS = [
     "id",
@@ -463,6 +510,8 @@ def get_stats(
 def list_all_businesses(
     status_filter: BusinessStatus | None = Query(default=None, alias="status"),
     search: str | None = Query(default=None, max_length=120),
+    category_id: int | None = Query(default=None, ge=1),
+    city_id: int | None = Query(default=None, ge=1),
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=20, ge=1, le=100),
     _: User = Depends(get_current_moderator),
@@ -474,6 +523,10 @@ def list_all_businesses(
     if search and search.strip():
         term = f"%{search.strip()}%"
         filters.append(or_(Business.name.ilike(term), Business.address.ilike(term)))
+    if category_id is not None:
+        filters.append(Business.category_id == category_id)
+    if city_id is not None:
+        filters.append(Business.city_id == city_id)
 
     stmt = business_query().where(*filters).order_by(Business.created_at.desc())
     return paginate_businesses(db, stmt, filters, page, page_size)

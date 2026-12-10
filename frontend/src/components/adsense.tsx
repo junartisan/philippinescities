@@ -3,8 +3,9 @@
 import Script from "next/script";
 import { useEffect, useRef } from "react";
 import { cn } from "@/lib/utils";
+import { useSiteSettings } from "@/components/site-settings-provider";
 
-const ADSENSE_CLIENT = process.env.NEXT_PUBLIC_ADSENSE_CLIENT?.trim();
+const ADSENSE_CLIENT_ENV = process.env.NEXT_PUBLIC_ADSENSE_CLIENT?.trim();
 
 declare global {
   interface Window {
@@ -12,13 +13,15 @@ declare global {
   }
 }
 
-export function AdsenseScript() {
-  if (!ADSENSE_CLIENT) return null;
+export function AdsenseScript({ client }: { client?: string | null }) {
+  const settings = useSiteSettings();
+  const adsenseClient = (client ?? settings.google_adsense_client ?? ADSENSE_CLIENT_ENV)?.trim();
+  if (!adsenseClient) return null;
 
   return (
     <Script
       id="google-adsense"
-      src={`https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${encodeURIComponent(ADSENSE_CLIENT)}`}
+      src={`https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${encodeURIComponent(adsenseClient)}`}
       strategy="afterInteractive"
       crossOrigin="anonymous"
     />
@@ -31,6 +34,7 @@ interface AdSlotProps {
   format?: "auto" | "rectangle" | "horizontal" | "vertical";
   minHeight?: number;
   label?: string;
+  client?: string | null;
 }
 
 export function AdSlot({
@@ -39,12 +43,15 @@ export function AdSlot({
   format = "auto",
   minHeight = 120,
   label = "Advertisement",
+  client,
 }: AdSlotProps) {
   const containerRef = useRef<HTMLDivElement>(null);
-  const adSlot = slot?.trim();
+  const settings = useSiteSettings();
+  const adsenseClient = (client ?? settings.google_adsense_client ?? ADSENSE_CLIENT_ENV)?.trim();
+  const adSlot = (slot ?? settings.google_adsense_slot ?? undefined)?.trim();
 
   useEffect(() => {
-    if (!ADSENSE_CLIENT || !adSlot) return;
+    if (!adsenseClient || !adSlot) return;
     const container = containerRef.current;
     if (!container || container.dataset.pushed === "true") return;
 
@@ -55,9 +62,9 @@ export function AdSlot({
     } catch {
       container.dataset.pushed = "error";
     }
-  }, [adSlot]);
+  }, [adsenseClient, adSlot]);
 
-  if (!ADSENSE_CLIENT || !adSlot) return null;
+  if (!adsenseClient || !adSlot) return null;
 
   return (
     <div
@@ -73,7 +80,7 @@ export function AdSlot({
       <ins
         className="adsbygoogle block"
         style={{ display: "block", minHeight }}
-        data-ad-client={ADSENSE_CLIENT}
+        data-ad-client={adsenseClient}
         data-ad-slot={adSlot}
         data-ad-format={format}
         data-full-width-responsive="true"

@@ -243,6 +243,12 @@ export interface AdminStats {
   cities: number;
 }
 
+export interface SiteSettings {
+  google_analytics_id: string | null;
+  google_adsense_client: string | null;
+  google_adsense_slot: string | null;
+}
+
 export interface ArticleBusiness extends BusinessBrief {
   logo_url: string | null;
   category: Category;

@@ -33,6 +33,19 @@ const allItems: AdminItem[] = [
     links: [
       { href: "/admin/businesses", label: "Listings", roles: MODERATOR_ROLES },
       {
+        href: "/admin/businesses/csv",
+        label: "CSV import/export",
+        roles: ADMIN_ROLES,
+      },
+      { href: "/admin/reviews", label: "Reviews", roles: MODERATOR_ROLES },
+      { href: "/admin/claims", label: "Claims", roles: ADMIN_ROLES },
+      {
+        href: "/admin/verifications",
+        label: "Verifications",
+        roles: ADMIN_ROLES,
+      },
+      { href: "/admin/featured", label: "Featured", roles: ADMIN_ROLES },
+      {
         href: "/admin/taxonomy",
         label: "Categories & cities",
         roles: ADMIN_ROLES,
@@ -44,6 +57,7 @@ const allItems: AdminItem[] = [
     links: [
       { href: "/admin/articles", label: "Articles", roles: EDITOR_ROLES },
       { href: "/admin/blog", label: "City blog", roles: EDITOR_ROLES },
+      { href: "/admin/blog/categories", label: "Blog categories", roles: ADMIN_ROLES },
       {
         href: "/admin/contributors",
         label: "Contributors",
@@ -51,16 +65,14 @@ const allItems: AdminItem[] = [
       },
     ],
   },
-  {
-    href: "/admin/reviews",
-    label: "Reviews",
-    roles: MODERATOR_ROLES,
-  },
-  { href: "/admin/claims", label: "Claims", roles: ADMIN_ROLES },
-  { href: "/admin/verifications", label: "Verifications", roles: ADMIN_ROLES },
-  { href: "/admin/payments", label: "Payments", roles: ADMIN_ROLES },
-  { href: "/admin/featured", label: "Featured", roles: ADMIN_ROLES },
   { href: "/admin/users", label: "Users", roles: ADMIN_ROLES },
+  {
+    label: "Settings",
+    links: [
+      { href: "/admin/settings?tab=integrations", label: "Google Analytics & Ads", roles: ADMIN_ROLES },
+      { href: "/admin/settings?tab=payments", label: "Payments", roles: ADMIN_ROLES },
+    ],
+  },
 ];
 
 export function AdminConsoleLayout({ children }: { children: ReactNode }) {

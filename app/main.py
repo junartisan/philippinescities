@@ -35,6 +35,7 @@ from app.routers import (
     invitations,
     redirects,
     reviews,
+    settings as site_settings,
     uploads,
 )
 from app.seed import bootstrap_admin, seed_directory
@@ -166,6 +167,7 @@ for router in (
     featured,
     uploads,
     billing,
+    site_settings,
     admin,
 ):
     app.include_router(router.router, prefix=settings.api_prefix)

@@ -305,6 +305,14 @@ def ensure_schema(engine: Engine) -> None:
     table_names = inspector.get_table_names()
     id_type = "SERIAL PRIMARY KEY" if engine.dialect.name == "postgresql" else "INTEGER PRIMARY KEY AUTOINCREMENT"
     with engine.begin() as connection:
+        if "site_settings" not in table_names:
+            connection.exec_driver_sql(
+                f"CREATE TABLE IF NOT EXISTS site_settings ("
+                "key VARCHAR(100) PRIMARY KEY, "
+                "value TEXT, "
+                f"created_at {timestamp_type} NOT NULL, "
+                f"updated_at {timestamp_type} NOT NULL)"
+            )
         if "user_roles" not in table_names:
             connection.exec_driver_sql(
                 "CREATE TABLE IF NOT EXISTS user_roles ("
