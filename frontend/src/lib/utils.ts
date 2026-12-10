@@ -27,6 +27,35 @@ export function initials(name: string): string {
   );
 }
 
+interface AddressLike {
+  address?: string | null;
+  address_line2?: string | null;
+  barangay?: string | null;
+  postal_code?: string | null;
+  city?: {
+    name: string;
+    province: string | null;
+  } | null;
+}
+
+export function formatBusinessAddress(
+  value: AddressLike,
+  includeCountry = true,
+): string {
+  return [
+    value.address,
+    value.address_line2,
+    value.barangay,
+    value.city?.name,
+    value.city?.province,
+    value.postal_code,
+    includeCountry ? "Philippines" : null,
+  ]
+    .map((part) => part?.trim())
+    .filter(Boolean)
+    .join(", ");
+}
+
 export function formatDate(value?: string | null): string {
   if (!value) return "—";
   const date = new Date(value);

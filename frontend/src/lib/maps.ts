@@ -1,6 +1,9 @@
 type MapBusiness = {
   name: string;
   address: string | null;
+  address_line2: string | null;
+  barangay: string | null;
+  postal_code: string | null;
   google_maps_url: string | null;
   city: {
     name: string;
@@ -41,17 +44,20 @@ function queryFromGoogleMapsUrl(value: string | null): string | null {
 }
 
 export function businessMapQuery(business: MapBusiness): string {
+  const address = [
+    business.address,
+    business.address_line2,
+    business.barangay,
+    business.city.name,
+    business.city.province,
+    business.postal_code,
+    "Philippines",
+  ]
+    .filter(Boolean)
+    .join(", ");
   return (
     queryFromGoogleMapsUrl(business.google_maps_url) ||
-    [
-      business.name,
-      business.address,
-      business.city.name,
-      business.city.province,
-      "Philippines",
-    ]
-      .filter(Boolean)
-      .join(", ")
+    [business.name, address].filter(Boolean).join(", ")
   );
 }
 

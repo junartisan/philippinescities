@@ -349,6 +349,9 @@ class BusinessCreate(StrictModel):
     name: str = Field(min_length=2, max_length=200)
     description: str | None = Field(default=None, max_length=5000)
     address: str | None = Field(default=None, max_length=300)
+    address_line2: str | None = Field(default=None, max_length=200)
+    barangay: str | None = Field(default=None, max_length=120)
+    postal_code: str | None = Field(default=None, max_length=20)
     phone: str | None = Field(default=None, max_length=50)
     email: EmailStr | None = None
     website: str | None = Field(default=None, max_length=255)
@@ -376,6 +379,9 @@ class BusinessUpdate(StrictModel):
     name: str | None = Field(default=None, min_length=2, max_length=200)
     description: str | None = Field(default=None, max_length=5000)
     address: str | None = Field(default=None, max_length=300)
+    address_line2: str | None = Field(default=None, max_length=200)
+    barangay: str | None = Field(default=None, max_length=120)
+    postal_code: str | None = Field(default=None, max_length=20)
     phone: str | None = Field(default=None, max_length=50)
     email: EmailStr | None = None
     website: str | None = Field(default=None, max_length=255)
@@ -428,6 +434,9 @@ class BusinessOut(ORMModel):
     slug: str
     description: str | None
     address: str | None
+    address_line2: str | None
+    barangay: str | None
+    postal_code: str | None
     phone: str | None
     email: EmailStr | None
     website: str | None

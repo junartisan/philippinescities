@@ -44,7 +44,7 @@ import {
   PageLoader,
   Stars,
 } from "@/components/ui";
-import { formatDate } from "@/lib/utils";
+import { formatBusinessAddress, formatDate } from "@/lib/utils";
 import {
   businessGoogleMapsDirectionsUrl,
   businessGoogleMapsEmbedUrl,
@@ -364,7 +364,7 @@ export default function BusinessDetailPage({
               {business.address ? (
                 <span className="inline-flex items-center gap-1.5 text-sm text-slate-500">
                   <MapPin className="h-4 w-4" />
-                  {business.address}
+                  {formatBusinessAddress(business)}
                 </span>
               ) : null}
             </div>
@@ -478,12 +478,7 @@ export default function BusinessDetailPage({
                   Location
                 </h2>
                 <p className="mt-1 text-sm text-slate-600">
-                  {business.address ||
-                    `${business.city.name}${
-                      business.city.province
-                        ? `, ${business.city.province}`
-                        : ""
-                    }`}
+                  {formatBusinessAddress(business)}
                 </p>
                 {!business.address ? (
                   <p className="mt-1 text-xs text-slate-500">

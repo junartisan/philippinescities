@@ -265,6 +265,9 @@ def test_directory_flow(client):
             "name": "Cebu Lechon House",
             "description": "Famous roasted lechon",
             "address": "123 Colon Street",
+            "address_line2": "Unit 4, Colon Commercial Center",
+            "barangay": "Barangay Santo Niño",
+            "postal_code": "6000",
             "phone": "032-555-0100",
             "category_id": category_id,
             "city_id": city_id,
@@ -274,6 +277,9 @@ def test_directory_flow(client):
     business = created.json()
     assert business["status"] == "pending"
     assert business["is_claimed"] is True
+    assert business["address_line2"] == "Unit 4, Colon Commercial Center"
+    assert business["barangay"] == "Barangay Santo Niño"
+    assert business["postal_code"] == "6000"
 
     unapproved = client.get(f"/api/businesses/{business['id']}")
     assert unapproved.status_code == 404

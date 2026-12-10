@@ -389,6 +389,9 @@ def list_businesses(
                 Business.name.ilike(term),
                 Business.description.ilike(term),
                 Business.address.ilike(term),
+                Business.address_line2.ilike(term),
+                Business.barangay.ilike(term),
+                Business.postal_code.ilike(term),
             )
         )
 
@@ -749,6 +752,9 @@ def create_business(
         slug=unique_slug(db, Business, payload.name),
         description=payload.description,
         address=payload.address,
+        address_line2=payload.address_line2,
+        barangay=payload.barangay,
+        postal_code=payload.postal_code,
         phone=payload.phone,
         email=str(payload.email).lower() if payload.email else None,
         website=payload.website,

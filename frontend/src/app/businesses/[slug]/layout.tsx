@@ -72,9 +72,13 @@ async function BusinessStructuredData({ params }: MetadataProps) {
     email: business.email || undefined,
     address: {
       "@type": "PostalAddress",
-      streetAddress: business.address || undefined,
+      streetAddress:
+        [business.address, business.address_line2, business.barangay]
+          .filter(Boolean)
+          .join(", ") || undefined,
       addressLocality: business.city.name,
       addressRegion: business.city.province || undefined,
+      postalCode: business.postal_code || undefined,
       addressCountry: "PH",
     },
     aggregateRating:

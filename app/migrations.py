@@ -58,6 +58,18 @@ def ensure_schema(engine: Engine) -> None:
     if "businesses" in inspector.get_table_names():
         existing = {column["name"] for column in inspector.get_columns("businesses")}
         with engine.begin() as connection:
+            if "address_line2" not in existing:
+                connection.exec_driver_sql(
+                    "ALTER TABLE businesses ADD COLUMN address_line2 VARCHAR(200)"
+                )
+            if "barangay" not in existing:
+                connection.exec_driver_sql(
+                    "ALTER TABLE businesses ADD COLUMN barangay VARCHAR(120)"
+                )
+            if "postal_code" not in existing:
+                connection.exec_driver_sql(
+                    "ALTER TABLE businesses ADD COLUMN postal_code VARCHAR(20)"
+                )
             if "stripe_subscription_id" not in existing:
                 connection.exec_driver_sql(
                     "ALTER TABLE businesses ADD COLUMN stripe_subscription_id VARCHAR(255)"

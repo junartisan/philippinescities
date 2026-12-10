@@ -24,6 +24,9 @@ type EditableField =
   | "name"
   | "description"
   | "address"
+  | "address_line2"
+  | "barangay"
+  | "postal_code"
   | "phone"
   | "email"
   | "website"
@@ -45,6 +48,9 @@ const BRAND_FIELDS: EditableField[] = [
 ];
 const BRANCH_FIELDS: EditableField[] = [
   "address",
+  "address_line2",
+  "barangay",
+  "postal_code",
   "city_id",
   "phone",
   "email",
@@ -64,6 +70,9 @@ interface FormState {
   name: string;
   description: string;
   address: string;
+  address_line2: string;
+  barangay: string;
+  postal_code: string;
   phone: string;
   email: string;
   website: string;
@@ -81,6 +90,9 @@ const emptyForm: FormState = {
   name: "",
   description: "",
   address: "",
+  address_line2: "",
+  barangay: "",
+  postal_code: "",
   phone: "",
   email: "",
   website: "",
@@ -99,6 +111,9 @@ function formFromBusiness(business: Business): FormState {
     name: business.name,
     description: business.description ?? "",
     address: business.address ?? "",
+    address_line2: business.address_line2 ?? "",
+    barangay: business.barangay ?? "",
+    postal_code: business.postal_code ?? "",
     phone: business.phone ?? "",
     email: business.email ?? "",
     website: business.website ?? "",
@@ -153,6 +168,9 @@ export function BusinessForm({ business }: { business?: Business }) {
   const [saving, setSaving] = useState(false);
   const allowed = editableFields(business);
   const can = (field: EditableField) => allowed.has(field);
+  const selectedCity = cities.find(
+    (city) => String(city.id) === form.city_id,
+  );
 
   useEffect(() => {
     let active = true;
@@ -206,6 +224,22 @@ export function BusinessForm({ business }: { business?: Business }) {
       setError("Please choose a city.");
       return;
     }
+    if (can("address") && !form.address.trim()) {
+      setError("Street address is required.");
+      return;
+    }
+    if (!business && can("address") && !form.barangay.trim()) {
+      setError("Barangay is required.");
+      return;
+    }
+    if (form.postal_code.trim() && !/^\d{4}$/.test(form.postal_code.trim())) {
+      setError("Enter a valid 4-digit Philippine postal code.");
+      return;
+    }
+    if (!business && can("address") && !form.postal_code.trim()) {
+      setError("Postal code is required.");
+      return;
+    }
 
     const payload: Record<string, unknown> = {};
     function put(field: EditableField, value: unknown) {
@@ -214,6 +248,9 @@ export function BusinessForm({ business }: { business?: Business }) {
     put("name", form.name.trim());
     put("description", form.description.trim() || null);
     put("address", form.address.trim() || null);
+    put("address_line2", form.address_line2.trim() || null);
+    put("barangay", form.barangay.trim() || null);
+    put("postal_code", form.postal_code.trim() || null);
     put("phone", form.phone.trim() || null);
     put("email", form.email.trim() || null);
     put("website", form.website.trim() || null);
@@ -386,8 +423,77 @@ export function BusinessForm({ business }: { business?: Business }) {
               </select>
             </Field>
           ) : null}
+          {can("address") || can("city_id") ? (
+            <div className="mt-1 border-t border-stone-200 pt-5 sm:col-span-2">
+              <h3 className="text-sm font-semibold text-slate-900">
+                Physical address
+              </h3>
+              <p className="mt-1 text-sm text-slate-500">
+                Use the same detailed address shown on your Google Business
+                Profile so customers and search engines can find the exact
+                location.
+              </p>
+            </div>
+          ) : null}
+          {can("address") ? (
+            <div className="sm:col-span-2">
+              <Field
+                label="Street address"
+                htmlFor="address"
+                hint="Building number and street name. Required."
+              >
+                <input
+                  id="address"
+                  className={inputClass}
+                  value={form.address}
+                  onChange={(event) => update("address", event.target.value)}
+                  placeholder="e.g. 123 Rizal Street"
+                  autoComplete="address-line1"
+                  maxLength={300}
+                  required
+                />
+              </Field>
+            </div>
+          ) : null}
+          {can("address") ? (
+            <div className="sm:col-span-2">
+              <Field
+                label="Apartment, suite, floor, or building"
+                htmlFor="address_line2"
+                hint="Optional. Add a unit, floor, building, or landmark detail."
+              >
+                <input
+                  id="address_line2"
+                  className={inputClass}
+                  value={form.address_line2}
+                  onChange={(event) => update("address_line2", event.target.value)}
+                  placeholder="e.g. Unit 2B, 3rd Floor, Rizal Commercial Center"
+                  autoComplete="address-line2"
+                  maxLength={200}
+                />
+              </Field>
+            </div>
+          ) : null}
+          {can("address") ? (
+            <Field
+              label="Barangay"
+              htmlFor="barangay"
+              hint="Required for new listings."
+            >
+              <input
+                id="barangay"
+                className={inputClass}
+                value={form.barangay}
+                onChange={(event) => update("barangay", event.target.value)}
+                placeholder="e.g. Barangay San Antonio"
+                autoComplete="address-level3"
+                maxLength={120}
+                required={!business}
+              />
+            </Field>
+          ) : null}
           {can("city_id") ? (
-            <Field label="City" htmlFor="city_id">
+            <Field label="City or municipality" htmlFor="city_id">
               <select
                 id="city_id"
                 className={selectClass}
@@ -409,17 +515,54 @@ export function BusinessForm({ business }: { business?: Business }) {
             </Field>
           ) : null}
           {can("address") ? (
-            <div className="sm:col-span-2">
-              <Field label="Street address" htmlFor="address">
-                <input
-                  id="address"
-                  className={inputClass}
-                  value={form.address}
-                  onChange={(event) => update("address", event.target.value)}
-                  placeholder="Unit, street, barangay"
-                />
-              </Field>
-            </div>
+            <Field
+              label="Province"
+              htmlFor="province"
+              hint="Filled automatically from the selected city."
+            >
+              <input
+                id="province"
+                className={inputClass}
+                value={
+                  selectedCity?.province ??
+                  (form.city_id ? "No province recorded" : "")
+                }
+                placeholder="Select a city first"
+                readOnly
+              />
+            </Field>
+          ) : null}
+          {can("address") ? (
+            <Field
+              label="Postal code"
+              htmlFor="postal_code"
+              hint="4-digit Philippine postal code. Required for new listings."
+            >
+              <input
+                id="postal_code"
+                className={inputClass}
+                value={form.postal_code}
+                onChange={(event) =>
+                  update("postal_code", event.target.value.replace(/\D/g, ""))
+                }
+                placeholder="e.g. 1000"
+                autoComplete="postal-code"
+                inputMode="numeric"
+                maxLength={4}
+                pattern="[0-9]{4}"
+                required={!business}
+              />
+            </Field>
+          ) : null}
+          {can("address") ? (
+            <Field label="Country or region" htmlFor="country">
+              <input
+                id="country"
+                className={inputClass}
+                value="Philippines"
+                readOnly
+              />
+            </Field>
           ) : null}
         </div>
       </section>
@@ -471,7 +614,7 @@ export function BusinessForm({ business }: { business?: Business }) {
               <Field
                 label="Google Maps link"
                 htmlFor="google_maps_url"
-                hint="Optional. Paste a Google Maps share link for exact directions. The listing map is generated from the address and city."
+                hint="Optional. Paste a Google Maps share link for an exact map pin. The listing map uses the detailed address and city when no link is provided."
               >
                 <input
                   id="google_maps_url"

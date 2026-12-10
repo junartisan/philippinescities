@@ -19,6 +19,9 @@ BRAND_FIELDS = {
 }
 BRANCH_FIELDS = {
     "address",
+    "address_line2",
+    "barangay",
+    "postal_code",
     "city_id",
     "phone",
     "email",

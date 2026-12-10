@@ -111,6 +111,9 @@ export interface Business {
   slug: string;
   description: string | null;
   address: string | null;
+  address_line2: string | null;
+  barangay: string | null;
+  postal_code: string | null;
   phone: string | null;
   email: string | null;
   website: string | null;
@@ -542,6 +545,9 @@ export interface BusinessPayload {
   name: string;
   description: string | null;
   address: string | null;
+  address_line2: string | null;
+  barangay: string | null;
+  postal_code: string | null;
   phone: string | null;
   email: string | null;
   website: string | null;

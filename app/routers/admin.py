@@ -141,6 +141,9 @@ BUSINESS_CSV_HEADERS = [
     "slug",
     "description",
     "address",
+    "address_line2",
+    "barangay",
+    "postal_code",
     "phone",
     "email",
     "website",
@@ -164,6 +167,9 @@ BUSINESS_CSV_HEADERS = [
 BUSINESS_CSV_TEXT_FIELDS = (
     "description",
     "address",
+    "address_line2",
+    "barangay",
+    "postal_code",
     "phone",
     "email",
     "website",
@@ -276,6 +282,9 @@ def _business_csv_content(db: Session) -> bytes:
                 "slug": _csv_safe(business.slug),
                 "description": _csv_safe(business.description),
                 "address": _csv_safe(business.address),
+                "address_line2": _csv_safe(business.address_line2),
+                "barangay": _csv_safe(business.barangay),
+                "postal_code": _csv_safe(business.postal_code),
                 "phone": _csv_safe(business.phone),
                 "email": _csv_safe(business.email),
                 "website": _csv_safe(business.website),
@@ -522,7 +531,15 @@ def list_all_businesses(
         filters.append(Business.status == status_filter)
     if search and search.strip():
         term = f"%{search.strip()}%"
-        filters.append(or_(Business.name.ilike(term), Business.address.ilike(term)))
+        filters.append(
+            or_(
+                Business.name.ilike(term),
+                Business.address.ilike(term),
+                Business.address_line2.ilike(term),
+                Business.barangay.ilike(term),
+                Business.postal_code.ilike(term),
+            )
+        )
     if category_id is not None:
         filters.append(Business.category_id == category_id)
     if city_id is not None:
@@ -794,6 +811,9 @@ def create_unclaimed_business(
         slug=unique_slug(db, Business, payload.name),
         description=payload.description,
         address=payload.address,
+        address_line2=payload.address_line2,
+        barangay=payload.barangay,
+        postal_code=payload.postal_code,
         phone=payload.phone,
         email=str(payload.email).lower() if payload.email else None,
         website=payload.website,
