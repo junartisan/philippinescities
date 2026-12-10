@@ -23,7 +23,7 @@ import {
   selectClass,
   SkeletonCard,
 } from "@/components/ui";
-import { SITE_NAME } from "@/lib/seo";
+import { SITE_NAME, businessDirectoryTitle } from "@/lib/seo";
 import { cn } from "@/lib/utils";
 import type { BusinessList, Category, City } from "@/lib/types";
 
@@ -167,17 +167,27 @@ export function DirectoryClient({
     categories.find(
       (category) => String(category.id) === filters.categoryId,
     ) ?? null;
-  const directoryTitle = selectedCity
-    ? `Business Directory in ${selectedCity.name}`
-    : "Business Directory";
-  const seoTitle = selectedCity
-    ? `${[selectedCity.name, selectedCity.province].filter(Boolean).join(" ")} Business Directory - ${SITE_NAME}`
-    : `${directoryTitle} | ${SITE_NAME}`;
+  const directoryTitle =
+    selectedCategory && selectedCity
+      ? `${selectedCategory.name} in ${selectedCity.name}`
+      : selectedCategory
+        ? selectedCategory.name
+        : selectedCity
+          ? `Business Directory in ${selectedCity.name}`
+          : "Business Directory";
+  const seoTitle =
+    selectedCity || selectedCategory
+      ? businessDirectoryTitle({
+          city: selectedCity?.name,
+          province: selectedCity?.province,
+          category: selectedCategory?.name,
+        })
+      : `${directoryTitle} | ${SITE_NAME}`;
 
   useEffect(() => {
     if (filters.cityId && cities.length === 0) return;
     document.title = seoTitle;
-  }, [cities.length, filters.cityId, seoTitle]);
+  }, [cities.length, filters.categoryId, filters.cityId, seoTitle]);
 
   return (
     <div>

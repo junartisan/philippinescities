@@ -8,6 +8,31 @@ export const SITE_URL = (
 export const SITE_DESCRIPTION =
   "Discover local businesses, city guides, travel ideas, and community stories across the Philippines.";
 
+type BusinessDirectoryTitleInput = {
+  city?: string | null;
+  province?: string | null;
+  category?: string | null;
+};
+
+export function businessDirectoryTitle({
+  city,
+  province,
+  category,
+}: BusinessDirectoryTitleInput): string {
+  const location = [city, province].filter(Boolean).join(" ");
+
+  if (category && location) {
+    return `${category} in ${location} Business Directory - ${SITE_NAME}`;
+  }
+  if (category) {
+    return `${category} Business Directory - ${SITE_NAME}`;
+  }
+  if (location) {
+    return `${location} Business Directory - ${SITE_NAME}`;
+  }
+  return `Business Directory - ${SITE_NAME}`;
+}
+
 type PageSeo = {
   title: string;
   description: string;

@@ -1,7 +1,12 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { PageLoader } from "@/components/ui";
-import { buildMetadata, fetchSeoData, SITE_NAME } from "@/lib/seo";
+import {
+  buildMetadata,
+  businessDirectoryTitle,
+  fetchSeoData,
+  SITE_NAME,
+} from "@/lib/seo";
 import type { BusinessList, Category, City } from "@/lib/types";
 import { DirectoryClient } from "./directory-client";
 
@@ -16,23 +21,38 @@ function firstValue(value: string | string[] | undefined): string | undefined {
 export async function generateMetadata({ searchParams }: MetadataProps): Promise<Metadata> {
   const params = await searchParams;
   const cityId = firstValue(params.city_id);
-  const city = cityId
-    ? await fetchSeoData<City>(`/api/cities/${encodeURIComponent(cityId)}`)
-    : null;
+  const categoryId = firstValue(params.category_id);
+  const [city, category] = await Promise.all([
+    cityId
+      ? fetchSeoData<City>(`/api/cities/${encodeURIComponent(cityId)}`)
+      : Promise.resolve(null),
+    categoryId
+      ? fetchSeoData<Category>(`/api/categories/${encodeURIComponent(categoryId)}`)
+      : Promise.resolve(null),
+  ]);
   const label = city
     ? [city.name, city.province].filter(Boolean).join(", ")
     : null;
-  const title = city
-    ? `${[city.name, city.province].filter(Boolean).join(" ")} Business Directory - ${SITE_NAME}`
-    : "Business Directory";
-  const description = city
-    ? `Browse approved local businesses, restaurants, shops, hotels, and services in ${label}. Find contact details, city guides, and community updates on ${SITE_NAME}.`
-    : "Browse trusted local businesses, hotels, restaurants, services, and shops across cities in the Philippines.";
+  const title =
+    city || category
+      ? businessDirectoryTitle({
+          city: city?.name,
+          province: city?.province,
+          category: category?.name,
+        })
+      : "Business Directory";
+  const description = category
+    ? city && label
+      ? `Browse approved ${category.name.toLowerCase()} businesses in ${label}. Find contact details, addresses, and local listings on ${SITE_NAME}.`
+      : `Browse approved ${category.name.toLowerCase()} businesses across the Philippines. Find contact details, addresses, and local listings on ${SITE_NAME}.`
+    : city && label
+      ? `Browse approved local businesses, restaurants, shops, hotels, and services in ${label}. Find contact details, city guides, and community updates on ${SITE_NAME}.`
+      : "Browse trusted local businesses, hotels, restaurants, services, and shops across cities in the Philippines.";
   const page = Number.parseInt(firstValue(params.page) ?? "1", 10);
   const filtered =
     Boolean(
       firstValue(params.search) ||
-        firstValue(params.category_id) ||
+        categoryId ||
         firstValue(params.brand_id) ||
         firstValue(params.page_size),
     ) || (Number.isFinite(page) && page > 1);
@@ -45,15 +65,15 @@ export async function generateMetadata({ searchParams }: MetadataProps): Promise
     title,
     description,
     path,
-    absoluteTitle: Boolean(city),
-    keywords: city
-      ? [
-          `${city.name} business directory`,
-          `${city.name} ${city.province ?? "businesses"}`,
-          city.province ? `${city.province} business directory` : "",
-          city.region ?? "",
-        ].filter(Boolean)
-      : [],
+    absoluteTitle: Boolean(city || category),
+    keywords: [
+      category ? `${category.name} businesses` : "",
+      category ? `${category.name} Philippines` : "",
+      city ? `${city.name} business directory` : "",
+      city ? `${city.name} ${city.province ?? "businesses"}` : "",
+      city?.province ? `${city.province} business directory` : "",
+      city?.region ?? "",
+    ].filter(Boolean),
     index: !filtered,
     follow: !filtered,
   });

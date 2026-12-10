@@ -3,7 +3,12 @@ import { notFound } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 import { DynamicMarker } from "@/components/dynamic-marker";
 import { StructuredData } from "@/components/structured-data";
-import { absoluteUrl, buildMetadata, fetchSeoData } from "@/lib/seo";
+import {
+  absoluteUrl,
+  buildMetadata,
+  fetchSeoData,
+  SITE_NAME,
+} from "@/lib/seo";
 import type { Category } from "@/lib/types";
 
 type Params = Promise<{ slug: string }>;
@@ -40,13 +45,19 @@ export async function generateMetadata({ params }: MetadataProps): Promise<Metad
 
   const description =
     category.description ??
-    `Browse approved ${category.name.toLowerCase()} businesses across the Philippines.`;
+    `Browse approved ${category.name.toLowerCase()} businesses across the Philippines. Find contact details, addresses, and local listings.`;
 
   return buildMetadata({
-    title: `${category.name} businesses`,
+    title: `${category.name} Business Directory - ${SITE_NAME}`,
     description,
     path,
-    keywords: [category.name, "business directory"],
+    keywords: [
+      category.name,
+      `${category.name} businesses`,
+      `${category.name} Philippines`,
+      "business directory",
+    ],
+    absoluteTitle: true,
   });
 }
 
@@ -59,7 +70,7 @@ async function CategoryStructuredData({ params }: MetadataProps) {
   const schema = {
     "@context": "https://schema.org",
     "@type": "CollectionPage",
-    name: `${category.name} businesses`,
+    name: `${category.name} Business Directory`,
     description:
       category.description ??
       `Business listings in the ${category.name} category across the Philippines.`,
