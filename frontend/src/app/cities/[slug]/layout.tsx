@@ -3,7 +3,12 @@ import { notFound } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 import { DynamicMarker } from "@/components/dynamic-marker";
 import { StructuredData } from "@/components/structured-data";
-import { absoluteUrl, buildMetadata, fetchSeoData } from "@/lib/seo";
+import {
+  absoluteUrl,
+  buildMetadata,
+  fetchSeoData,
+  SITE_NAME,
+} from "@/lib/seo";
 import type { City } from "@/lib/types";
 
 type Params = Promise<{ slug: string }>;
@@ -37,14 +42,20 @@ export async function generateMetadata({ params }: MetadataProps): Promise<Metad
 
   const path = seoPath(city.slug);
   const label = [city.name, city.province].filter(Boolean).join(", ");
+  const titleLabel = [city.name, city.province].filter(Boolean).join(" ");
 
   return buildMetadata({
-    title: `${label} businesses and city guides`,
-    description: `Discover approved businesses, city guides, travel ideas, and community stories from ${label} on Philippines Cities.`,
+    title: `${titleLabel} Business Directory - ${SITE_NAME}`,
+    description: `Discover approved businesses, city guides, news, and community stories from ${label} on ${SITE_NAME}.`,
     path,
-    keywords: [city.name, city.province ?? "", city.region ?? "", "city guide"].filter(
-      Boolean,
-    ),
+    absoluteTitle: true,
+    keywords: [
+      `${city.name} business directory`,
+      `${city.name} ${city.province ?? "businesses"}`,
+      city.province ? `${city.province} business directory` : "",
+      city.region ?? "",
+      "city guide",
+    ].filter(Boolean),
   });
 }
 

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { PageLoader } from "@/components/ui";
-import { buildMetadata, fetchSeoData } from "@/lib/seo";
+import { buildMetadata, fetchSeoData, SITE_NAME } from "@/lib/seo";
 import type { BusinessList, Category, City } from "@/lib/types";
 import { DirectoryClient } from "./directory-client";
 
@@ -19,9 +19,14 @@ export async function generateMetadata({ searchParams }: MetadataProps): Promise
   const city = cityId
     ? await fetchSeoData<City>(`/api/cities/${encodeURIComponent(cityId)}`)
     : null;
-  const title = city ? `Business Directory in ${city.name}` : "Business Directory";
+  const label = city
+    ? [city.name, city.province].filter(Boolean).join(", ")
+    : null;
+  const title = city
+    ? `${[city.name, city.province].filter(Boolean).join(" ")} Business Directory - ${SITE_NAME}`
+    : "Business Directory";
   const description = city
-    ? `Browse approved businesses in ${city.name} on Philippines Cities.`
+    ? `Browse approved local businesses, restaurants, shops, hotels, and services in ${label}. Find contact details, city guides, and community updates on ${SITE_NAME}.`
     : "Browse trusted local businesses, hotels, restaurants, services, and shops across cities in the Philippines.";
   const page = Number.parseInt(firstValue(params.page) ?? "1", 10);
   const filtered =
@@ -40,7 +45,15 @@ export async function generateMetadata({ searchParams }: MetadataProps): Promise
     title,
     description,
     path,
-    keywords: city ? [city.name, city.province ?? "", city.region ?? ""] : [],
+    absoluteTitle: Boolean(city),
+    keywords: city
+      ? [
+          `${city.name} business directory`,
+          `${city.name} ${city.province ?? "businesses"}`,
+          city.province ? `${city.province} business directory` : "",
+          city.region ?? "",
+        ].filter(Boolean)
+      : [],
     index: !filtered,
     follow: !filtered,
   });

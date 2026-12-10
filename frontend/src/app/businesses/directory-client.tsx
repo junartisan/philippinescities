@@ -170,11 +170,14 @@ export function DirectoryClient({
   const directoryTitle = selectedCity
     ? `Business Directory in ${selectedCity.name}`
     : "Business Directory";
+  const seoTitle = selectedCity
+    ? `${[selectedCity.name, selectedCity.province].filter(Boolean).join(" ")} Business Directory - ${SITE_NAME}`
+    : `${directoryTitle} | ${SITE_NAME}`;
 
   useEffect(() => {
     if (filters.cityId && cities.length === 0) return;
-    document.title = `${directoryTitle} | ${SITE_NAME}`;
-  }, [cities.length, directoryTitle, filters.cityId]);
+    document.title = seoTitle;
+  }, [cities.length, filters.cityId, seoTitle]);
 
   return (
     <div>

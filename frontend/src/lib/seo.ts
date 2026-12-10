@@ -21,6 +21,7 @@ type PageSeo = {
   keywords?: string[];
   index?: boolean;
   follow?: boolean;
+  absoluteTitle?: boolean;
 };
 
 export function absoluteUrl(path: string): string {
@@ -62,6 +63,7 @@ export function buildMetadata({
   keywords: extraKeywords = [],
   index = true,
   follow = true,
+  absoluteTitle = false,
 }: PageSeo): Metadata {
   const url = absoluteUrl(path);
   const images = image ? [imageUrl(image)] : undefined;
@@ -78,7 +80,7 @@ export function buildMetadata({
 
   return {
     metadataBase: new URL(SITE_URL),
-    title,
+    title: absoluteTitle ? { absolute: title } : title,
     description,
     applicationName: SITE_NAME,
     referrer: "origin-when-cross-origin",
