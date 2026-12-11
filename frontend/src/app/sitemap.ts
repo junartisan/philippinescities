@@ -77,6 +77,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const staticEntries: MetadataRoute.Sitemap = [
     entry("/", undefined, "daily", 1),
     entry("/businesses", undefined, "daily", 0.9),
+    entry("/services", undefined, "weekly", 0.9),
     entry("/cities", undefined, "weekly", 0.8),
     entry("/categories", undefined, "weekly", 0.8),
     entry("/blog", undefined, "daily", 0.9),

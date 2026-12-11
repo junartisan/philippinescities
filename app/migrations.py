@@ -22,6 +22,30 @@ def ensure_schema(engine: Engine) -> None:
             connection.exec_driver_sql(
                 "ALTER TABLE users ADD COLUMN stripe_customer_id VARCHAR(255)"
             )
+        if "display_name" not in existing:
+            connection.exec_driver_sql(
+                "ALTER TABLE users ADD COLUMN display_name VARCHAR(120)"
+            )
+        if "phone_e164" not in existing:
+            connection.exec_driver_sql(
+                "ALTER TABLE users ADD COLUMN phone_e164 VARCHAR(30)"
+            )
+        if "primary_psgc_code" not in existing:
+            connection.exec_driver_sql(
+                "ALTER TABLE users ADD COLUMN primary_psgc_code VARCHAR(20)"
+            )
+        if "barangay" not in existing:
+            connection.exec_driver_sql(
+                "ALTER TABLE users ADD COLUMN barangay VARCHAR(120)"
+            )
+        if "landmark_note" not in existing:
+            connection.exec_driver_sql(
+                "ALTER TABLE users ADD COLUMN landmark_note VARCHAR(500)"
+            )
+        if "is_provider_active" not in existing:
+            connection.exec_driver_sql(
+                "ALTER TABLE users ADD COLUMN is_provider_active BOOLEAN NOT NULL DEFAULT FALSE"
+            )
         added_email_verified_at = "email_verified_at" not in existing
         if added_email_verified_at:
             connection.exec_driver_sql(
@@ -49,11 +73,29 @@ def ensure_schema(engine: Engine) -> None:
             "CREATE UNIQUE INDEX IF NOT EXISTS ix_users_stripe_customer_id "
             "ON users (stripe_customer_id)"
         )
+        connection.exec_driver_sql(
+            "CREATE INDEX IF NOT EXISTS ix_users_primary_psgc_code "
+            "ON users (primary_psgc_code)"
+        )
+        connection.exec_driver_sql(
+            "CREATE INDEX IF NOT EXISTS ix_users_is_provider_active "
+            "ON users (is_provider_active)"
+        )
         if added_email_verified_at:
             connection.exec_driver_sql(
                 "UPDATE users SET email_verified_at = COALESCE(email_verified_at, created_at) "
                 "WHERE email_verified_at IS NULL"
             )
+
+    if "user_verifications" in inspector.get_table_names():
+        existing = {
+            column["name"] for column in inspector.get_columns("user_verifications")
+        }
+        if "admin_notes" not in existing:
+            with engine.begin() as connection:
+                connection.exec_driver_sql(
+                    "ALTER TABLE user_verifications ADD COLUMN admin_notes VARCHAR(1000)"
+                )
 
     if "businesses" in inspector.get_table_names():
         existing = {column["name"] for column in inspector.get_columns("businesses")}
@@ -414,4 +456,26 @@ def ensure_schema(engine: Engine) -> None:
         connection.exec_driver_sql(
             "CREATE INDEX IF NOT EXISTS ix_business_verifications_status "
             "ON business_verifications (status)"
+        )
+        if "service_notifications" not in table_names:
+            connection.exec_driver_sql(
+                "CREATE TABLE IF NOT EXISTS service_notifications ("
+                "id VARCHAR(36) PRIMARY KEY, "
+                "user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, "
+                "type VARCHAR(20) NOT NULL, "
+                "title VARCHAR(200) NOT NULL, "
+                "body TEXT NOT NULL, "
+                "link VARCHAR(500), "
+                "related_booking_id VARCHAR(36), "
+                "is_read BOOLEAN NOT NULL DEFAULT FALSE, "
+                f"created_at {timestamp_type} NOT NULL, "
+                f"updated_at {timestamp_type} NOT NULL)"
+            )
+        connection.exec_driver_sql(
+            "CREATE INDEX IF NOT EXISTS ix_service_notifications_user_id "
+            "ON service_notifications (user_id)"
+        )
+        connection.exec_driver_sql(
+            "CREATE INDEX IF NOT EXISTS ix_service_notifications_is_read "
+            "ON service_notifications (is_read)"
         )

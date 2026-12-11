@@ -65,11 +65,30 @@ const allItems: AdminItem[] = [
       },
     ],
   },
+  {
+    label: "Personal services",
+    links: [
+      { href: "/admin/services", label: "Marketplace overview", roles: ADMIN_ROLES },
+      {
+        href: "/admin/services?tab=verifications",
+        label: "Verifications",
+        roles: ADMIN_ROLES,
+      },
+      { href: "/admin/services?tab=bookings", label: "Bookings", roles: ADMIN_ROLES },
+      { href: "/admin/services?tab=cards", label: "Service cards", roles: ADMIN_ROLES },
+      {
+        href: "/admin/services?tab=notify",
+        label: "Send notification",
+        roles: ADMIN_ROLES,
+      },
+    ],
+  },
   { href: "/admin/users", label: "Users", roles: ADMIN_ROLES },
   {
     label: "Settings",
     links: [
       { href: "/admin/settings?tab=integrations", label: "Google Analytics & Ads", roles: ADMIN_ROLES },
+      { href: "/admin/settings?tab=branding", label: "Logo & favicon", roles: ADMIN_ROLES },
       { href: "/admin/settings?tab=payments", label: "Payments", roles: ADMIN_ROLES },
     ],
   },

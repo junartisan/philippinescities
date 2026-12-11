@@ -35,10 +35,13 @@ from app.routers import (
     invitations,
     redirects,
     reviews,
+    services,
+    service_admin,
     settings as site_settings,
     uploads,
 )
 from app.seed import bootstrap_admin, seed_directory
+from app.service_seed import seed_services
 
 logger = logging.getLogger("app.errors")
 
@@ -56,6 +59,7 @@ Base.metadata.create_all(bind=engine)
 ensure_schema(engine)
 with SessionLocal() as db:
     seed_directory(db)
+    seed_services(db)
     bootstrap_admin(db)
 
 
@@ -65,6 +69,7 @@ async def lifespan(_: FastAPI):
     ensure_schema(engine)
     with SessionLocal() as db:
         seed_directory(db)
+        seed_services(db)
         bootstrap_admin(db)
     yield
 
@@ -93,6 +98,7 @@ app = FastAPI(
         {"name": "Featured listings", "description": "Paid featured placements for approved business listings"},
         {"name": "Billing", "description": "Paid listing subscriptions via Stripe, cash, or bank transfer"},
         {"name": "Admin", "description": "Moderation and approval workflows"},
+        {"name": "Service marketplace", "description": "Local service discovery, provider cards, bookings, and reviews"},
         {"name": "Health", "description": "Service health checks"},
     ],
 )
@@ -167,6 +173,8 @@ for router in (
     featured,
     uploads,
     billing,
+    services,
+    service_admin,
     site_settings,
     admin,
 ):

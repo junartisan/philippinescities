@@ -2,20 +2,25 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
+  Bell,
   LayoutDashboard,
   LogOut,
   MapPin,
   Menu,
   Plus,
-  ShieldCheck,
+  UserRound,
   X,
 } from "lucide-react";
+import { AccountMenu } from "@/components/account-menu";
 import { useAuth } from "@/components/auth-provider";
 import { NavDropdown } from "@/components/nav-dropdown";
+import { useSiteSettings } from "@/components/site-settings-provider";
 import { Avatar, buttonClass } from "@/components/ui";
+import { api } from "@/lib/api";
 import { hasAnyRole, hasRole } from "@/lib/roles";
+import { serviceDirectoryPillars } from "@/lib/service-directory";
 import { cn } from "@/lib/utils";
 
 const navGroups = [
@@ -23,9 +28,20 @@ const navGroups = [
     label: "Directory",
     links: [
       { href: "/businesses", label: "All businesses" },
-      { href: "/articles", label: "Business Update" },
       { href: "/categories", label: "Categories" },
       { href: "/cities", label: "Cities" },
+      { href: "/articles", label: "Business Update" },
+    ],
+  },
+  {
+    label: "Personal Services",
+    links: [
+      { href: "/services", label: "Find a service" },
+      ...serviceDirectoryPillars.map((pillar) => ({
+        href: `/services/${pillar.slug}`,
+        label: pillar.shortTitle,
+      })),
+      { href: "/services/account", label: "Offer a service" },
     ],
   },
 ];
@@ -34,15 +50,12 @@ const topArticlesLink = { href: "/blog", label: "Top Articles" };
 
 export function SiteHeader() {
   const { user, loading, logout } = useAuth();
+  const { site_logo_url: siteLogoUrl } = useSiteSettings();
   const pathname = usePathname();
   const router = useRouter();
   const [open, setOpen] = useState(false);
+  const [unreadCount, setUnreadCount] = useState(0);
   const canAccessAdmin = hasAnyRole(user, ["admin", "editor", "supervisor"]);
-  const consoleLabel = hasRole(user, "admin")
-    ? "Admin"
-    : hasRole(user, "editor")
-      ? "Editor"
-      : "Moderation";
   const consoleTitle = hasRole(user, "admin")
     ? "Admin console"
     : hasRole(user, "editor")
@@ -52,6 +65,21 @@ export function SiteHeader() {
   function isActive(href: string) {
     return pathname === href || pathname.startsWith(`${href}/`);
   }
+
+  useEffect(() => {
+    if (!user) return;
+    let active = true;
+    void api<{ count: number }>("/api/v1/notifications/unread-count")
+      .then((data) => {
+        if (active) setUnreadCount(data.count);
+      })
+      .catch(() => {
+        if (active) setUnreadCount(0);
+      });
+    return () => {
+      active = false;
+    };
+  }, [user, pathname]);
 
   function handleLogout() {
     logout();
@@ -67,9 +95,18 @@ export function SiteHeader() {
           className="flex items-center gap-2.5"
           onClick={() => setOpen(false)}
         >
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-sm">
-            <MapPin className="h-5 w-5" />
-          </span>
+          {siteLogoUrl ? (
+            <span
+              role="img"
+              aria-label="Philippines Cities"
+              className="h-9 w-9 shrink-0 rounded-xl bg-cover bg-center ring-1 ring-black/5"
+              style={{ backgroundImage: `url(${siteLogoUrl})` }}
+            />
+          ) : (
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-sm">
+              <MapPin className="h-5 w-5" />
+            </span>
+          )}
           <span className="leading-tight">
             <span className="block text-base font-semibold tracking-tight text-slate-900">
               Philippines Cities
@@ -110,40 +147,29 @@ export function SiteHeader() {
             <div className="h-9 w-28 animate-pulse rounded-full bg-stone-200" />
           ) : user ? (
             <>
-              {canAccessAdmin ? (
-                <Link
-                  href="/admin"
-                  className={buttonClass("ghost", "sm")}
-                  title={consoleTitle}
-                >
-                  <ShieldCheck className="h-4 w-4" />
-                  {consoleLabel}
-                </Link>
-              ) : null}
               <Link
-                href="/dashboard/listings/new"
-                className={buttonClass("secondary", "sm")}
+                href="/services/account"
+                className="relative rounded-full p-2 text-slate-600 transition hover:bg-stone-100 hover:text-slate-900"
+                title="Notifications"
+                aria-label={
+                  unreadCount > 0
+                    ? `Notifications, ${unreadCount} unread`
+                    : "Notifications"
+                }
               >
-                <Plus className="h-4 w-4" />
-                List business
+                <Bell className="h-5 w-5" />
+                {unreadCount > 0 ? (
+                  <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-emerald-600 px-1 text-[10px] font-bold leading-none text-white">
+                    {unreadCount > 9 ? "9+" : unreadCount}
+                  </span>
+                ) : null}
               </Link>
-              <Link
-                href="/dashboard"
-                className="flex items-center gap-2 rounded-full py-1 pl-1 pr-3 transition hover:bg-stone-100"
-              >
-                <Avatar name={user.full_name} seed={user.id} size="sm" />
-                <span className="max-w-[120px] truncate text-sm font-medium text-slate-700">
-                  {user.full_name}
-                </span>
-              </Link>
-              <button
-                type="button"
-                onClick={handleLogout}
-                className={buttonClass("ghost", "sm")}
-                title="Log out"
-              >
-                <LogOut className="h-4 w-4" />
-              </button>
+              <AccountMenu
+                user={user}
+                canAccessAdmin={canAccessAdmin}
+                consoleTitle={consoleTitle}
+                onLogout={handleLogout}
+              />
             </>
           ) : (
             <>
@@ -213,6 +239,29 @@ export function SiteHeader() {
                       Open dashboard
                     </span>
                   </span>
+                </Link>
+                <Link
+                  href="/services/account"
+                  onClick={() => setOpen(false)}
+                  className="flex items-center justify-between rounded-xl px-3 py-2.5 text-sm font-medium text-slate-700 hover:bg-stone-100"
+                >
+                  <span className="flex items-center gap-2">
+                    <Bell className="h-4 w-4" />
+                    Notifications
+                  </span>
+                  {unreadCount > 0 ? (
+                    <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-emerald-600 px-1.5 text-[10px] font-bold leading-none text-white">
+                      {unreadCount > 9 ? "9+" : unreadCount}
+                    </span>
+                  ) : null}
+                </Link>
+                <Link
+                  href="/services/account"
+                  onClick={() => setOpen(false)}
+                  className={buttonClass("secondary", "sm", "w-full")}
+                >
+                  <UserRound className="h-4 w-4" />
+                  My service account
                 </Link>
                 <Link
                   href="/dashboard/listings/new"

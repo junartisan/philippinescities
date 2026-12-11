@@ -38,8 +38,14 @@ export interface User {
   id: number;
   email: string;
   full_name: string;
+  display_name?: string | null;
   phone: string | null;
+  phone_e164?: string | null;
   avatar_url: string | null;
+  primary_psgc_code?: string | null;
+  barangay?: string | null;
+  landmark_note?: string | null;
+  is_provider_active?: boolean;
   role: Role;
   roles?: Role[];
   is_active: boolean;
@@ -250,6 +256,8 @@ export interface SiteSettings {
   google_analytics_id: string | null;
   google_adsense_client: string | null;
   google_adsense_slot: string | null;
+  site_logo_url: string | null;
+  site_favicon_url: string | null;
 }
 
 export interface ArticleBusiness extends BusinessBrief {

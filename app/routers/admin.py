@@ -95,6 +95,8 @@ SITE_SETTING_KEYS = {
     "google_analytics_id",
     "google_adsense_client",
     "google_adsense_slot",
+    "site_logo_url",
+    "site_favicon_url",
 }
 
 

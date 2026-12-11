@@ -200,8 +200,14 @@ class UserOut(ORMModel):
     id: int
     email: str
     full_name: str
+    display_name: str | None = None
     phone: str | None
+    phone_e164: str | None = None
     avatar_url: str | None
+    primary_psgc_code: str | None = None
+    barangay: str | None = None
+    landmark_note: str | None = None
+    is_provider_active: bool = False
     role: UserRole
     roles: list[UserRole]
     is_active: bool
@@ -1119,16 +1125,32 @@ class SiteSettingOut(StrictModel):
     google_analytics_id: str | None = None
     google_adsense_client: str | None = None
     google_adsense_slot: str | None = None
+    site_logo_url: str | None = None
+    site_favicon_url: str | None = None
 
 
 class SiteSettingUpdate(StrictModel):
     google_analytics_id: str | None = Field(default=None, max_length=100)
     google_adsense_client: str | None = Field(default=None, max_length=100)
     google_adsense_slot: str | None = Field(default=None, max_length=100)
+    site_logo_url: str | None = Field(default=None, max_length=500)
+    site_favicon_url: str | None = Field(default=None, max_length=500)
 
-    @field_validator("google_analytics_id", "google_adsense_client", "google_adsense_slot")
+    @field_validator(
+        "google_analytics_id",
+        "google_adsense_client",
+        "google_adsense_slot",
+    )
     @classmethod
     def _clean_optional(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        value = value.strip()
+        return value or None
+
+    @field_validator("site_logo_url", "site_favicon_url")
+    @classmethod
+    def _clean_url(cls, value: str | None) -> str | None:
         if value is None:
             return None
         value = value.strip()

@@ -27,13 +27,8 @@ export function SiteFooter() {
               </Link>
             </li>
             <li>
-              <Link className="hover:text-emerald-700" href="/articles">
-                Business Update
-              </Link>
-            </li>
-            <li>
-              <Link className="hover:text-emerald-700" href="/blog">
-                City blog
+              <Link className="hover:text-emerald-700" href="/services">
+                Personal services
               </Link>
             </li>
             <li>
@@ -46,17 +41,32 @@ export function SiteFooter() {
                 Cities
               </Link>
             </li>
+            <li>
+              <Link className="hover:text-emerald-700" href="/articles">
+                Business Update
+              </Link>
+            </li>
+            <li>
+              <Link className="hover:text-emerald-700" href="/blog">
+                City blog
+              </Link>
+            </li>
           </ul>
         </div>
         <div>
           <h3 className="text-sm font-semibold text-slate-900">For businesses</h3>
           <ul className="mt-4 space-y-2.5 text-sm text-slate-500">
             <li>
+              <Link className="hover:text-emerald-700" href="/services/account">
+                Offer a personal service
+              </Link>
+            </li>
+            <li>
               <Link
                 className="hover:text-emerald-700"
                 href="/dashboard/listings/new"
               >
-                Add a listing
+                Add a business listing
               </Link>
             </li>
             <li>

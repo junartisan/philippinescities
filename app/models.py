@@ -198,8 +198,16 @@ class User(TimestampMixin, Base):
     email: Mapped[str] = mapped_column(String(255), unique=True, index=True, nullable=False)
     hashed_password: Mapped[str] = mapped_column(String(255), nullable=False)
     full_name: Mapped[str] = mapped_column(String(120), nullable=False)
+    display_name: Mapped[str | None] = mapped_column(String(120))
     phone: Mapped[str | None] = mapped_column(String(30))
+    phone_e164: Mapped[str | None] = mapped_column(String(30))
     avatar_url: Mapped[str | None] = mapped_column(String(500))
+    primary_psgc_code: Mapped[str | None] = mapped_column(
+        ForeignKey("location_psgc.psgc_code", ondelete="SET NULL"), index=True
+    )
+    barangay: Mapped[str | None] = mapped_column(String(120))
+    landmark_note: Mapped[str | None] = mapped_column(String(500))
+    is_provider_active: Mapped[bool] = mapped_column(default=False, index=True, nullable=False)
     google_id: Mapped[str | None] = mapped_column(String(255), unique=True, index=True)
     facebook_id: Mapped[str | None] = mapped_column(String(255), unique=True, index=True)
     stripe_customer_id: Mapped[str | None] = mapped_column(String(255), unique=True, index=True)

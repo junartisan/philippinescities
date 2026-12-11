@@ -3104,3 +3104,72 @@ def test_api_rejects_unsafe_url_fields():
             city_id=1,
             website="javascript:alert(1)",
         )
+
+
+def test_admin_branding_settings_and_upload(client):
+    from pathlib import Path
+    from urllib.parse import urlparse
+
+    admin = login(client, "admin@example.com", "adminpassword")
+
+    saved = client.patch(
+        "/api/admin/settings",
+        headers=admin,
+        json={
+            "site_logo_url": "https://cdn.example.com/logo.png",
+            "site_favicon_url": "https://cdn.example.com/favicon.ico",
+        },
+    )
+    assert saved.status_code == 200, saved.text
+    assert saved.json()["site_logo_url"] == "https://cdn.example.com/logo.png"
+    assert saved.json()["site_favicon_url"] == "https://cdn.example.com/favicon.ico"
+
+    public = client.get("/api/settings/public")
+    assert public.status_code == 200, public.text
+    assert public.json()["site_logo_url"] == "https://cdn.example.com/logo.png"
+    assert public.json()["site_favicon_url"] == "https://cdn.example.com/favicon.ico"
+
+    png = b"\x89PNG\r\n\x1a\n" + b"0" * 64
+    uploaded = client.post(
+        "/api/uploads/branding",
+        headers=admin,
+        files={"file": ("logo.png", png, "image/png")},
+    )
+    assert uploaded.status_code == 201, uploaded.text
+    payload = uploaded.json()
+    assert "/uploads/branding/" in payload["url"]
+    path = Path("uploads") / urlparse(payload["url"]).path.removeprefix("/uploads/")
+    assert path.exists()
+    path.unlink()
+
+    ico = b"\x00\x00\x01\x00" + b"0" * 64
+    uploaded_ico = client.post(
+        "/api/uploads/branding",
+        headers=admin,
+        files={"file": ("favicon.ico", ico, "image/x-icon")},
+    )
+    assert uploaded_ico.status_code == 201, uploaded_ico.text
+    ico_path = (
+        Path("uploads")
+        / urlparse(uploaded_ico.json()["url"]).path.removeprefix("/uploads/")
+    )
+    assert ico_path.suffix == ".ico"
+    ico_path.unlink()
+
+    register(client, "branding-user@example.com", "Branding User")
+    user_headers = login(client, "branding-user@example.com", "password123")
+    denied = client.post(
+        "/api/uploads/branding",
+        headers=user_headers,
+        files={"file": ("logo.png", png, "image/png")},
+    )
+    assert denied.status_code == 403, denied.text
+
+    cleared = client.patch(
+        "/api/admin/settings",
+        headers=admin,
+        json={"site_logo_url": None, "site_favicon_url": None},
+    )
+    assert cleared.status_code == 200, cleared.text
+    assert cleared.json()["site_logo_url"] is None
+    assert cleared.json()["site_favicon_url"] is None

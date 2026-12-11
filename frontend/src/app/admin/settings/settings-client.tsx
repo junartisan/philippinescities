@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { ImageIcon, Trash2, Upload } from "lucide-react";
 import { api, errorMessage } from "@/lib/api";
 import {
   Alert,
@@ -15,10 +16,11 @@ import { cn } from "@/lib/utils";
 import type { SiteSettings } from "@/lib/types";
 import { AdminPaymentsClient } from "../payments/payments-client";
 
-type Tab = "integrations" | "payments";
+type Tab = "integrations" | "branding" | "payments";
 
 const tabs: Array<{ value: Tab; label: string }> = [
   { value: "integrations", label: "Google Analytics & Ads" },
+  { value: "branding", label: "Logo & favicon" },
   { value: "payments", label: "Payments" },
 ];
 
@@ -27,15 +29,21 @@ export function AdminSettingsClient({ initialTab = "integrations" }: { initialTa
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const tabParam = searchParams.get("tab");
-  const tab: Tab = tabParam === "payments" ? "payments" : initialTab === "payments" && !tabParam ? "payments" : "integrations";
+  const tab: Tab =
+    tabParam === "branding" || tabParam === "payments"
+      ? tabParam
+      : initialTab;
 
   const [form, setForm] = useState({
     google_analytics_id: "",
     google_adsense_client: "",
     google_adsense_slot: "",
+    site_logo_url: "",
+    site_favicon_url: "",
   });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [uploading, setUploading] = useState<"logo" | "favicon" | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
@@ -48,6 +56,8 @@ export function AdminSettingsClient({ initialTab = "integrations" }: { initialTa
           google_analytics_id: data.google_analytics_id ?? "",
           google_adsense_client: data.google_adsense_client ?? "",
           google_adsense_slot: data.google_adsense_slot ?? "",
+          site_logo_url: data.site_logo_url ?? "",
+          site_favicon_url: data.site_favicon_url ?? "",
         });
       })
       .catch((err) => {
@@ -67,6 +77,39 @@ export function AdminSettingsClient({ initialTab = "integrations" }: { initialTa
     router.replace(`${pathname}?${params.toString()}`);
   }
 
+  async function uploadBranding(kind: "logo" | "favicon", file: File) {
+    setUploading(kind);
+    setError("");
+    setNotice("");
+    const formData = new FormData();
+    formData.append("file", file);
+    try {
+      const result = await api<{ url: string }>("/api/uploads/branding", {
+        method: "POST",
+        formData,
+      });
+      setForm((current) => ({
+        ...current,
+        [kind === "logo" ? "site_logo_url" : "site_favicon_url"]: result.url,
+      }));
+      setNotice(
+        `${kind === "logo" ? "Logo" : "Favicon"} uploaded. Click “Save settings” to apply.`,
+      );
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setUploading(null);
+    }
+  }
+
+  function clearBranding(kind: "logo" | "favicon") {
+    setForm((current) => ({
+      ...current,
+      [kind === "logo" ? "site_logo_url" : "site_favicon_url"]: "",
+    }));
+    setNotice("");
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setSaving(true);
@@ -79,12 +122,16 @@ export function AdminSettingsClient({ initialTab = "integrations" }: { initialTa
           google_analytics_id: form.google_analytics_id.trim() || null,
           google_adsense_client: form.google_adsense_client.trim() || null,
           google_adsense_slot: form.google_adsense_slot.trim() || null,
+          site_logo_url: form.site_logo_url.trim() || null,
+          site_favicon_url: form.site_favicon_url.trim() || null,
         },
       });
       setForm({
         google_analytics_id: saved.google_analytics_id ?? "",
         google_adsense_client: saved.google_adsense_client ?? "",
         google_adsense_slot: saved.google_adsense_slot ?? "",
+        site_logo_url: saved.site_logo_url ?? "",
+        site_favicon_url: saved.site_favicon_url ?? "",
       });
       setNotice("Settings saved.");
     } catch (err) {
@@ -135,63 +182,225 @@ export function AdminSettingsClient({ initialTab = "integrations" }: { initialTa
           {error ? <Alert>{error}</Alert> : null}
           {notice ? <Alert tone="success">{notice}</Alert> : null}
 
-          <form
-            onSubmit={submit}
-            className="space-y-5 rounded-2xl border border-stone-200 bg-white p-6 shadow-sm"
-          >
-            <Field label="Google Analytics Measurement ID" htmlFor="google_analytics_id" hint="Example: G-XXXXXXXXXX">
-              <input
-                id="google_analytics_id"
-                className={inputClass}
-                value={form.google_analytics_id}
-                onChange={(event) =>
-                  setForm((current) => ({
-                    ...current,
-                    google_analytics_id: event.target.value,
-                  }))
-                }
-                placeholder="G-XXXXXXXXXX"
-              />
-            </Field>
+          {tab === "branding" ? (
+            <form
+              onSubmit={submit}
+              className="space-y-6 rounded-2xl border border-stone-200 bg-white p-6 shadow-sm"
+            >
+              <div>
+                <h3 className="text-base font-semibold text-slate-900">
+                  Logo & favicon
+                </h3>
+                <p className="mt-1 text-sm text-slate-500">
+                  Upload the site logo shown in the header and the favicon shown
+                  in browser tabs. Accepts PNG, JPG, WebP, GIF, or ICO up to 5
+                  MB.
+                </p>
+              </div>
 
-            <Field label="Google AdSense client ID" htmlFor="google_adsense_client" hint="Example: ca-pub-1234567890123456">
-              <input
-                id="google_adsense_client"
-                className={inputClass}
-                value={form.google_adsense_client}
-                onChange={(event) =>
-                  setForm((current) => ({
-                    ...current,
-                    google_adsense_client: event.target.value,
-                  }))
-                }
-                placeholder="ca-pub-..."
-              />
-            </Field>
+              <div className="grid gap-6 sm:grid-cols-2">
+                <div>
+                  <p className="text-sm font-semibold text-slate-800">
+                    Site logo
+                  </p>
+                  <p className="mt-1 text-xs text-slate-500">
+                    Displayed next to the site name in the header.
+                  </p>
+                  <div className="mt-3 flex items-center gap-3">
+                    <span className="flex h-16 w-16 items-center justify-center overflow-hidden rounded-xl border border-stone-200 bg-stone-50">
+                      {form.site_logo_url ? (
+                        <span
+                          role="img"
+                          aria-label="Logo preview"
+                          className="h-full w-full bg-cover bg-center"
+                          style={{
+                            backgroundImage: `url(${form.site_logo_url})`,
+                          }}
+                        />
+                      ) : (
+                        <ImageIcon className="h-6 w-6 text-slate-400" />
+                      )}
+                    </span>
+                    <div className="flex flex-col gap-2">
+                      <label
+                        className={cn(
+                          buttonClass("secondary", "sm"),
+                          uploading
+                            ? "cursor-not-allowed opacity-60"
+                            : "cursor-pointer",
+                        )}
+                      >
+                        {uploading === "logo" ? (
+                          <Spinner className="h-4 w-4" />
+                        ) : (
+                          <Upload className="h-4 w-4" />
+                        )}
+                        {form.site_logo_url ? "Replace logo" : "Upload logo"}
+                        <input
+                          type="file"
+                          accept="image/png,image/jpeg,image/webp,image/gif,image/x-icon,.ico"
+                          className="sr-only"
+                          disabled={uploading !== null}
+                          onChange={(event) => {
+                            const file = event.target.files?.[0];
+                            if (file) void uploadBranding("logo", file);
+                            event.target.value = "";
+                          }}
+                        />
+                      </label>
+                      {form.site_logo_url ? (
+                        <button
+                          type="button"
+                          onClick={() => clearBranding("logo")}
+                          className={buttonClass("ghost", "sm")}
+                        >
+                          <Trash2 className="h-4 w-4" />
+                          Remove
+                        </button>
+                      ) : null}
+                    </div>
+                  </div>
+                </div>
 
-            <Field label="Default AdSense slot ID" htmlFor="google_adsense_slot" hint="Used when a page slot is not configured.">
-              <input
-                id="google_adsense_slot"
-                className={inputClass}
-                value={form.google_adsense_slot}
-                onChange={(event) =>
-                  setForm((current) => ({
-                    ...current,
-                    google_adsense_slot: event.target.value,
-                  }))
-                }
-                placeholder="1234567890"
-              />
-            </Field>
+                <div>
+                  <p className="text-sm font-semibold text-slate-800">
+                    Favicon
+                  </p>
+                  <p className="mt-1 text-xs text-slate-500">
+                    Shown in browser tabs and bookmarks.
+                  </p>
+                  <div className="mt-3 flex items-center gap-3">
+                    <span className="flex h-16 w-16 items-center justify-center overflow-hidden rounded-xl border border-stone-200 bg-stone-50">
+                      {form.site_favicon_url ? (
+                        <span
+                          role="img"
+                          aria-label="Favicon preview"
+                          className="h-8 w-8 bg-contain bg-center bg-no-repeat"
+                          style={{
+                            backgroundImage: `url(${form.site_favicon_url})`,
+                          }}
+                        />
+                      ) : (
+                        <ImageIcon className="h-6 w-6 text-slate-400" />
+                      )}
+                    </span>
+                    <div className="flex flex-col gap-2">
+                      <label
+                        className={cn(
+                          buttonClass("secondary", "sm"),
+                          uploading
+                            ? "cursor-not-allowed opacity-60"
+                            : "cursor-pointer",
+                        )}
+                      >
+                        {uploading === "favicon" ? (
+                          <Spinner className="h-4 w-4" />
+                        ) : (
+                          <Upload className="h-4 w-4" />
+                        )}
+                        {form.site_favicon_url
+                          ? "Replace favicon"
+                          : "Upload favicon"}
+                        <input
+                          type="file"
+                          accept="image/png,image/jpeg,image/webp,image/gif,image/x-icon,.ico"
+                          className="sr-only"
+                          disabled={uploading !== null}
+                          onChange={(event) => {
+                            const file = event.target.files?.[0];
+                            if (file) void uploadBranding("favicon", file);
+                            event.target.value = "";
+                          }}
+                        />
+                      </label>
+                      {form.site_favicon_url ? (
+                        <button
+                          type="button"
+                          onClick={() => clearBranding("favicon")}
+                          className={buttonClass("ghost", "sm")}
+                        >
+                          <Trash2 className="h-4 w-4" />
+                          Remove
+                        </button>
+                      ) : null}
+                    </div>
+                  </div>
+                </div>
+              </div>
 
-            <div className="flex items-center gap-3">
-              <button type="submit" className={buttonClass("primary")} disabled={saving}>
-                {saving ? <Spinner className="h-4 w-4" /> : null}
-                Save settings
-              </button>
-              <p className="text-xs text-slate-500">Changes apply on the next page load.</p>
-            </div>
-          </form>
+              <div className="flex items-center gap-3">
+                <button
+                  type="submit"
+                  className={buttonClass("primary")}
+                  disabled={saving || uploading !== null}
+                >
+                  {saving ? <Spinner className="h-4 w-4" /> : null}
+                  Save settings
+                </button>
+                <p className="text-xs text-slate-500">
+                  Changes apply on the next page load.
+                </p>
+              </div>
+            </form>
+          ) : (
+            <form
+              onSubmit={submit}
+              className="space-y-5 rounded-2xl border border-stone-200 bg-white p-6 shadow-sm"
+            >
+              <Field label="Google Analytics Measurement ID" htmlFor="google_analytics_id" hint="Example: G-XXXXXXXXXX">
+                <input
+                  id="google_analytics_id"
+                  className={inputClass}
+                  value={form.google_analytics_id}
+                  onChange={(event) =>
+                    setForm((current) => ({
+                      ...current,
+                      google_analytics_id: event.target.value,
+                    }))
+                  }
+                  placeholder="G-XXXXXXXXXX"
+                />
+              </Field>
+
+              <Field label="Google AdSense client ID" htmlFor="google_adsense_client" hint="Example: ca-pub-1234567890123456">
+                <input
+                  id="google_adsense_client"
+                  className={inputClass}
+                  value={form.google_adsense_client}
+                  onChange={(event) =>
+                    setForm((current) => ({
+                      ...current,
+                      google_adsense_client: event.target.value,
+                    }))
+                  }
+                  placeholder="ca-pub-..."
+                />
+              </Field>
+
+              <Field label="Default AdSense slot ID" htmlFor="google_adsense_slot" hint="Used when a page slot is not configured.">
+                <input
+                  id="google_adsense_slot"
+                  className={inputClass}
+                  value={form.google_adsense_slot}
+                  onChange={(event) =>
+                    setForm((current) => ({
+                      ...current,
+                      google_adsense_slot: event.target.value,
+                    }))
+                  }
+                  placeholder="1234567890"
+                />
+              </Field>
+
+              <div className="flex items-center gap-3">
+                <button type="submit" className={buttonClass("primary")} disabled={saving}>
+                  {saving ? <Spinner className="h-4 w-4" /> : null}
+                  Save settings
+                </button>
+                <p className="text-xs text-slate-500">Changes apply on the next page load.</p>
+              </div>
+            </form>
+          )}
         </div>
       )}
     </div>

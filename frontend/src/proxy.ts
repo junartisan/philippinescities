@@ -16,6 +16,7 @@ const APP_PREFIXES = new Set([
   "register",
   "resend-verification",
   "reset-password",
+  "services",
   "verify-email",
 ]);
 

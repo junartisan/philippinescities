@@ -28,13 +28,25 @@ const baseMetadata = buildMetadata({
   path: "/",
 });
 
-export const metadata: Metadata = {
-  ...baseMetadata,
-  title: {
-    default: `${SITE_NAME} — Business Directory`,
-    template: `%s | ${SITE_NAME}`,
-  },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const siteSettings = await getPublicSiteSettings();
+  const icons = siteSettings.site_favicon_url
+    ? {
+        icon: siteSettings.site_favicon_url,
+        shortcut: siteSettings.site_favicon_url,
+        apple: siteSettings.site_favicon_url,
+      }
+    : undefined;
+
+  return {
+    ...baseMetadata,
+    icons,
+    title: {
+      default: `${SITE_NAME} — Business Directory`,
+      template: `%s | ${SITE_NAME}`,
+    },
+  };
+}
 
 const websiteSchema = {
   "@context": "https://schema.org",

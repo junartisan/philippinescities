@@ -44,6 +44,15 @@ function extractError(data: unknown): string {
   }
   const detail = (data as { detail?: unknown }).detail;
   if (typeof detail === "string") return detail;
+  if (typeof detail === "object" && detail !== null) {
+    const record = detail as { message?: unknown; errors?: unknown; field?: unknown };
+    if (typeof record.message === "string" && record.message.trim()) {
+      return record.message;
+    }
+    if (Array.isArray(record.errors) && record.errors.length > 0) {
+      return record.errors.map((item) => String(item)).join(", ");
+    }
+  }
   if (Array.isArray(detail)) {
     const messages = detail
       .map((item) => {
