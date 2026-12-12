@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { AuthProvider } from "@/components/auth-provider";
+import { ProfileConfirmationProvider } from "@/components/profile-confirmation";
 import { AdsenseScript } from "@/components/adsense";
 import { AnalyticsScript } from "@/components/analytics";
 import { SiteSettingsProvider } from "@/components/site-settings-provider";
@@ -83,17 +84,19 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
           <AnalyticsScript />
           <AdsenseScript />
           <AuthProvider>
-            <div className="flex min-h-screen flex-col bg-stone-50">
-              <Suspense
-                fallback={
-                  <div className="h-16 border-b border-stone-200 bg-stone-50" />
-                }
-              >
-                <SiteHeader />
-              </Suspense>
-              <main className="flex-1">{children}</main>
-              <SiteFooter />
-            </div>
+            <ProfileConfirmationProvider>
+              <div className="flex min-h-screen flex-col bg-stone-50">
+                <Suspense
+                  fallback={
+                    <div className="h-16 border-b border-stone-200 bg-stone-50" />
+                  }
+                >
+                  <SiteHeader />
+                </Suspense>
+                <main className="flex-1">{children}</main>
+                <SiteFooter />
+              </div>
+            </ProfileConfirmationProvider>
           </AuthProvider>
         </SiteSettingsProvider>
       </body>

@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
 from pydantic import BaseModel
 
 from app.config import settings
-from app.deps import get_current_active_user, get_current_admin
+from app.deps import get_current_active_user, get_current_admin, get_profile_confirmation
 from app.models import User, utcnow
 
 router = APIRouter(prefix="/uploads", tags=["Uploads"])
@@ -82,6 +82,56 @@ async def upload_cover_image(
     now = utcnow()
     relative_path = (
         Path("covers")
+        / f"{now.year:04d}"
+        / f"{now.month:02d}"
+        / f"{uuid4().hex}{extension}"
+    )
+    destination = Path(settings.upload_dir) / relative_path
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    destination.write_bytes(data)
+
+    url = f"{settings.backend_url.rstrip('/')}/uploads/{relative_path.as_posix()}"
+    return CoverImageOut(url=url, content_type=content_type, size=len(data))
+
+
+@router.post(
+    "/avatar",
+    response_model=CoverImageOut,
+    status_code=status.HTTP_201_CREATED,
+)
+async def upload_avatar(
+    file: UploadFile = File(...),
+    _: User = Depends(get_profile_confirmation),
+):
+    content_type = (file.content_type or "").lower()
+    if content_type not in ALLOWED_IMAGE_TYPES:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Avatar must be a JPG, PNG, WebP, or GIF file",
+        )
+
+    data = await file.read(settings.max_avatar_image_bytes + 1)
+    if len(data) > settings.max_avatar_image_bytes:
+        raise HTTPException(
+            status_code=status.HTTP_413_CONTENT_TOO_LARGE,
+            detail="Avatar must be 5 MB or smaller",
+        )
+    if not data:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Avatar file is empty",
+        )
+
+    extension = _detect_image_extension(data)
+    if extension is None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Avatar file is not a valid image",
+        )
+
+    now = utcnow()
+    relative_path = (
+        Path("avatars")
         / f"{now.year:04d}"
         / f"{now.month:02d}"
         / f"{uuid4().hex}{extension}"

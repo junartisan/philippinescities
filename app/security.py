@@ -1,3 +1,4 @@
+import hashlib
 from datetime import datetime, timedelta, timezone
 
 import bcrypt
@@ -113,6 +114,39 @@ def decode_email_verification_token(token: str) -> int:
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Invalid or expired verification link",
         ) from exc
+
+
+def password_fingerprint(hashed_password: str) -> str:
+    return hashlib.sha256(hashed_password.encode("utf-8")).hexdigest()
+
+
+def create_profile_confirmation_token(user_id: int, hashed_password: str) -> str:
+    now = datetime.now(timezone.utc)
+    expire = now + timedelta(minutes=settings.profile_confirmation_expire_minutes)
+    payload = {
+        "sub": str(user_id),
+        "iat": now,
+        "exp": expire,
+        "purpose": "profile_confirmation",
+        "pwd": password_fingerprint(hashed_password),
+    }
+    return jwt.encode(payload, settings.secret_key, algorithm=settings.algorithm)
+
+
+def decode_profile_confirmation_token(token: str) -> dict:
+    try:
+        payload = jwt.decode(token, settings.secret_key, algorithms=[settings.algorithm])
+    except jwt.PyJWTError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_428_PRECONDITION_REQUIRED,
+            detail="Profile confirmation expired. Please enter your password again.",
+        ) from exc
+    if payload.get("purpose") != "profile_confirmation":
+        raise HTTPException(
+            status_code=status.HTTP_428_PRECONDITION_REQUIRED,
+            detail="Profile confirmation required. Please enter your password.",
+        )
+    return payload
 
 
 def create_password_reset_token(user_id: int) -> str:

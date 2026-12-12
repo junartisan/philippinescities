@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import {
   ArrowRight,
   Award,
@@ -17,19 +17,15 @@ import {
 import { api, errorMessage } from "@/lib/api";
 import { useAuth } from "@/components/auth-provider";
 import { hasRole } from "@/lib/roles";
-import { TwoFactorSettings } from "@/components/two-factor-settings";
 import {
   Alert,
   Avatar,
   Badge,
   buttonClass,
-  Field,
-  inputClass,
   PageLoader,
-  Spinner,
 } from "@/components/ui";
 import { formatDate } from "@/lib/utils";
-import type { Business, Claim, User } from "@/lib/types";
+import type { Business, Claim } from "@/lib/types";
 
 function StatCard({
   label,
@@ -56,18 +52,11 @@ function StatCard({
 }
 
 export default function DashboardPage() {
-  const { user, updateUser } = useAuth();
+  const { user } = useAuth();
   const [listings, setListings] = useState<Business[]>([]);
   const [claims, setClaims] = useState<Claim[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
-
-  const [fullName, setFullName] = useState(user?.full_name ?? "");
-  const [phone, setPhone] = useState(user?.phone ?? "");
-  const [password, setPassword] = useState("");
-  const [saving, setSaving] = useState(false);
-  const [profileError, setProfileError] = useState("");
-  const [profileNotice, setProfileNotice] = useState("");
   const isAdmin = hasRole(user, "admin");
   const isEditor = hasRole(user, "editor");
   const isSupervisor = hasRole(user, "supervisor");
@@ -121,35 +110,6 @@ export default function DashboardPage() {
   ).length;
   const pendingClaims = claims.filter((claim) => claim.status === "pending").length;
 
-  async function saveProfile(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!user) return;
-    setProfileError("");
-    setProfileNotice("");
-    if (!fullName.trim()) {
-      setProfileError("Full name is required.");
-      return;
-    }
-    setSaving(true);
-    try {
-      const updated = await api<User>("/api/auth/me", {
-        method: "PATCH",
-        body: {
-          full_name: fullName.trim(),
-          phone: phone.trim() || null,
-          ...(password ? { password } : {}),
-        },
-      });
-      updateUser(updated);
-      setPassword("");
-      setProfileNotice("Profile updated.");
-    } catch (err) {
-      setProfileError(errorMessage(err));
-    } finally {
-      setSaving(false);
-    }
-  }
-
   if (loading) return <PageLoader label="Loading your dashboard…" />;
 
   return (
@@ -182,80 +142,51 @@ export default function DashboardPage() {
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="space-y-6 lg:col-span-2">
           <section className="rounded-2xl border border-stone-200 bg-white p-6 shadow-sm">
-            <h2 className="text-base font-semibold text-slate-900">
-              Profile details
-            </h2>
-            <p className="mt-1 text-sm text-slate-500">
-              This is how you appear on reviews and ownership requests.
-            </p>
-
-            <form onSubmit={saveProfile} className="mt-5 space-y-4">
-              {profileError ? <Alert>{profileError}</Alert> : null}
-              {profileNotice ? (
-                <Alert tone="success">{profileNotice}</Alert>
-              ) : null}
-              <div className="grid gap-4 sm:grid-cols-2">
-                <Field label="Full name" htmlFor="full_name">
-                  <input
-                    id="full_name"
-                    className={inputClass}
-                    value={fullName}
-                    onChange={(event) => setFullName(event.target.value)}
-                    required
-                    minLength={2}
-                  />
-                </Field>
-                <Field label="Phone" htmlFor="phone">
-                  <input
-                    id="phone"
-                    className={inputClass}
-                    value={phone}
-                    onChange={(event) => setPhone(event.target.value)}
-                    placeholder="+63 9xx xxx xxxx"
-                  />
-                </Field>
-                <Field
-                  label="Email"
-                  htmlFor="email"
-                  hint="Email changes are not supported yet."
-                >
-                  <input
-                    id="email"
-                    className={inputClass}
-                    value={user.email}
-                    disabled
-                  />
-                </Field>
-                <Field
-                  label="New password"
-                  htmlFor="password"
-                  hint="Leave blank to keep your current password."
-                >
-                  <input
-                    id="password"
-                    type="password"
-                    className={inputClass}
-                    value={password}
-                    onChange={(event) => setPassword(event.target.value)}
-                    placeholder="At least 8 characters"
-                    minLength={8}
-                  />
-                </Field>
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div>
+                <h2 className="text-base font-semibold text-slate-900">
+                  Profile &amp; address
+                </h2>
+                <p className="mt-1 max-w-xl text-sm text-slate-500">
+                  Manage your name, contact details, avatar, password, two-factor
+                  authentication, and Google-style address. Street-level details
+                  stay private and are only shared when you place a booking.
+                </p>
               </div>
-              <div className="flex justify-end">
-                <button
-                  type="submit"
-                  className={buttonClass("primary", "sm")}
-                  disabled={saving}
-                >
-                  {saving ? <Spinner className="h-4 w-4" /> : null}
-                  Save profile
-                </button>
+              <Link href="/dashboard/profile" className={buttonClass("primary", "sm")}>
+                Edit profile
+              </Link>
+            </div>
+            <dl className="mt-5 grid gap-3 text-sm sm:grid-cols-2">
+              <div>
+                <dt className="text-xs font-medium uppercase tracking-wide text-slate-400">
+                  Full name
+                </dt>
+                <dd className="mt-1 text-slate-800">{user.full_name}</dd>
               </div>
-            </form>
+              <div>
+                <dt className="text-xs font-medium uppercase tracking-wide text-slate-400">
+                  Phone
+                </dt>
+                <dd className="mt-1 text-slate-800">{user.phone || "—"}</dd>
+              </div>
+              <div>
+                <dt className="text-xs font-medium uppercase tracking-wide text-slate-400">
+                  Street address
+                </dt>
+                <dd className="mt-1 text-slate-800">{user.address || "—"}</dd>
+              </div>
+              <div>
+                <dt className="text-xs font-medium uppercase tracking-wide text-slate-400">
+                  Barangay / postal code
+                </dt>
+                <dd className="mt-1 text-slate-800">
+                  {[user.barangay, user.postal_code].filter(Boolean).join(" · ") ||
+                    "—"}
+                </dd>
+              </div>
+            </dl>
           </section>
-
-          <TwoFactorSettings />
         </div>
 
         <div className="space-y-4">

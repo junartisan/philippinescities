@@ -45,10 +45,25 @@ def _pickleball_category(client) -> dict:
     return next(child for child in sports["children"] if child["slug"] == "pickleball-coaching")
 
 
+def _confirm_profile(
+    client, headers: dict[str, str], password: str = "password123"
+) -> dict[str, str]:
+    response = client.post(
+        "/api/auth/confirm-password",
+        headers=headers,
+        json={"password": password},
+    )
+    assert response.status_code == 200, response.text
+    return {
+        **headers,
+        "X-Profile-Confirmation": response.json()["token"],
+    }
+
+
 def _set_provider_city(client, headers: dict[str, str], psgc_code: str) -> None:
     response = client.patch(
         "/api/v1/profile",
-        headers=headers,
+        headers=_confirm_profile(client, headers),
         json={
             "display_name": "Coach Tester",
             "primary_psgc_code": psgc_code,
@@ -596,3 +611,130 @@ def test_admin_can_send_service_notifications(client):
         },
     )
     assert forbidden.status_code == 403, forbidden.text
+
+
+def test_profile_address_requires_confirmation_and_stays_private(client):
+    user, headers = _register(client, "address")
+    quezon = client.get("/api/v1/locations/cities", params={"q": "Quezon"}).json()[0]
+    payload = {
+        "display_name": "Address Tester",
+        "primary_psgc_code": quezon["psgc_code"],
+        "address": "123 Rizal Street",
+        "address_line2": "Unit 2B",
+        "barangay": "Barangay San Antonio",
+        "postal_code": "1100",
+        "google_maps_url": "https://maps.app.goo.gl/example",
+        "landmark_note": "Blue gate beside the bakery.",
+        "is_provider_active": True,
+    }
+
+    unconfirmed = client.patch(
+        "/api/v1/profile", headers=headers, json=payload
+    )
+    assert unconfirmed.status_code == 428, unconfirmed.text
+
+    wrong = client.post(
+        "/api/auth/confirm-password",
+        headers=headers,
+        json={"password": "wrong-password"},
+    )
+    assert wrong.status_code == 401, wrong.text
+
+    confirmed = _confirm_profile(client, headers)
+    saved = client.patch("/api/v1/profile", headers=confirmed, json=payload)
+    assert saved.status_code == 200, saved.text
+    profile_user = saved.json()["user"]
+    assert profile_user["address"] == "123 Rizal Street"
+    assert profile_user["address_line2"] == "Unit 2B"
+    assert profile_user["postal_code"] == "1100"
+    assert profile_user["primary_city"] == quezon["name"]
+    assert profile_user["province"] == quezon["province"]
+
+    invalid_postal = client.patch(
+        "/api/v1/profile",
+        headers=_confirm_profile(client, headers),
+        json={"postal_code": "12"},
+    )
+    assert invalid_postal.status_code == 422, invalid_postal.text
+
+    public = client.get(f"/api/v1/providers/{user['id']}")
+    assert public.status_code == 200, public.text
+    public_profile = public.json()
+    assert public_profile["barangay"] == "Barangay San Antonio"
+    assert public_profile["primary_city"] == quezon["name"]
+    for private_field in (
+        "address",
+        "address_line2",
+        "postal_code",
+        "google_maps_url",
+        "landmark_note",
+    ):
+        if private_field == "landmark_note":
+            assert public_profile[private_field] == payload["landmark_note"]
+        else:
+            assert private_field not in public_profile
+
+
+def test_change_password_invalidates_profile_confirmation(client):
+    user, headers = _register(client, "password-change")
+    confirmed = _confirm_profile(client, headers)
+
+    changed = client.post(
+        "/api/auth/change-password",
+        headers=headers,
+        json={
+            "current_password": "password123",
+            "new_password": "newpassword123",
+        },
+    )
+    assert changed.status_code == 200, changed.text
+
+    stale = client.patch(
+        "/api/v1/profile",
+        headers=confirmed,
+        json={"display_name": "Stale confirmation"},
+    )
+    assert stale.status_code == 428, stale.text
+
+    new_headers = _login(client, user["email"], "newpassword123")
+    fresh = _confirm_profile(client, new_headers, "newpassword123")
+    allowed = client.patch(
+        "/api/v1/profile",
+        headers=fresh,
+        json={"display_name": "Fresh confirmation"},
+    )
+    assert allowed.status_code == 200, allowed.text
+    assert allowed.json()["user"]["display_name"] == "Fresh confirmation"
+
+
+def test_account_update_requires_confirmation_and_syncs_phone(client):
+    user, headers = _register(client, "account-update")
+
+    unconfirmed = client.patch(
+        "/api/auth/me",
+        headers=headers,
+        json={"display_name": "Unconfirmed"},
+    )
+    assert unconfirmed.status_code == 428, unconfirmed.text
+
+    confirmed = _confirm_profile(client, headers)
+    updated = client.patch(
+        "/api/auth/me",
+        headers=confirmed,
+        json={"display_name": "Updated Name", "phone": "09171234567"},
+    )
+    assert updated.status_code == 200, updated.text
+    payload = updated.json()
+    assert payload["display_name"] == "Updated Name"
+    assert payload["phone"] == "09171234567"
+    assert payload["phone_e164"] == "+639171234567"
+
+    old_password_change = client.post(
+        "/api/auth/change-password",
+        headers=headers,
+        json={
+            "current_password": "wrong-password",
+            "new_password": "newpassword123",
+        },
+    )
+    assert old_password_change.status_code == 400, old_password_change.text

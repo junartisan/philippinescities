@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 
 const tabs = [
   { href: "/dashboard", label: "Overview", exact: true },
+  { href: "/dashboard/profile", label: "Profile & address" },
   { href: "/dashboard/listings", label: "My listings" },
   { href: "/dashboard/billing", label: "Billing & payments" },
   { href: "/dashboard/claims", label: "My claims" },

@@ -194,9 +194,17 @@ export interface ServiceMarketplaceStats {
 export interface ServiceProfile {
   user_id: number;
   display_name: string | null;
+  phone: string | null;
   phone_e164: string | null;
   primary_psgc_code: string | null;
+  primary_city: string | null;
+  province: string | null;
+  region: string | null;
+  address: string | null;
+  address_line2: string | null;
   barangay: string | null;
+  postal_code: string | null;
+  google_maps_url: string | null;
   landmark_note: string | null;
   is_provider_active: boolean;
   saved_addresses: Array<Record<string, unknown>>;

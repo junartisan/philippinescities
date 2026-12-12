@@ -1,4 +1,4 @@
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, Header, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.orm import Session
 
@@ -6,7 +6,11 @@ from app.config import settings
 from app.database import get_db
 from app.models import User, UserRole
 from app.roles import has_any_role
-from app.security import decode_access_token
+from app.security import (
+    decode_access_token,
+    decode_profile_confirmation_token,
+    password_fingerprint,
+)
 
 _token_url = f"{settings.api_prefix}/auth/login"
 
@@ -48,6 +52,38 @@ def get_current_active_user(user: User = Depends(get_current_user)) -> User:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Please confirm your email address before logging in.",
+        )
+    return user
+
+
+def get_profile_confirmation(
+    confirmation_token: str | None = Header(
+        default=None, alias="X-Profile-Confirmation"
+    ),
+    user: User = Depends(get_current_active_user),
+) -> User:
+    if not confirmation_token:
+        raise HTTPException(
+            status_code=status.HTTP_428_PRECONDITION_REQUIRED,
+            detail="Profile confirmation required. Please enter your password.",
+        )
+    payload = decode_profile_confirmation_token(confirmation_token)
+    try:
+        subject = int(payload.get("sub"))
+    except (TypeError, ValueError) as exc:
+        raise HTTPException(
+            status_code=status.HTTP_428_PRECONDITION_REQUIRED,
+            detail="Profile confirmation is invalid. Please enter your password again.",
+        ) from exc
+    if subject != user.id:
+        raise HTTPException(
+            status_code=status.HTTP_428_PRECONDITION_REQUIRED,
+            detail="Profile confirmation does not match this account.",
+        )
+    if payload.get("pwd") != password_fingerprint(user.hashed_password):
+        raise HTTPException(
+            status_code=status.HTTP_428_PRECONDITION_REQUIRED,
+            detail="Profile confirmation expired. Please enter your password again.",
         )
     return user
 

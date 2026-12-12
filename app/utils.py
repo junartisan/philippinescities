@@ -14,6 +14,26 @@ def slugify(value: str) -> str:
     return value.strip("-") or "item"
 
 
+def normalize_phone_e164(value: str | None) -> str | None:
+    if value is None:
+        return None
+    stripped = value.strip()
+    if not stripped:
+        return None
+    digits = re.sub(r"\D", "", stripped)
+    if not digits:
+        return None
+    if stripped.startswith("+"):
+        return f"+{digits}"
+    if digits.startswith("63"):
+        return f"+{digits}"
+    if digits.startswith("0"):
+        return f"+63{digits[1:]}"
+    if len(digits) == 10:
+        return f"+63{digits}"
+    return f"+{digits}"
+
+
 def unique_slug(
     db: Session,
     model: type[Any],

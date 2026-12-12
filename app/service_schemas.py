@@ -1,11 +1,13 @@
 from __future__ import annotations
 
+import re
 from datetime import datetime
 from decimal import Decimal
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from app.schemas import normalize_google_maps_url
 from app.service_models import (
     BookingStatus,
     FulfillmentMode,
@@ -195,9 +197,17 @@ class ProviderProfileOut(ServiceBaseModel):
 class SeekerProfileOut(ServiceBaseModel):
     user_id: int
     display_name: str | None
+    phone: str | None
     phone_e164: str | None
     primary_psgc_code: str | None
+    primary_city: str | None
+    province: str | None
+    region: str | None
+    address: str | None
+    address_line2: str | None
     barangay: str | None
+    postal_code: str | None
+    google_maps_url: str | None
     landmark_note: str | None
     is_provider_active: bool
     saved_addresses: list[dict[str, Any]]
@@ -207,14 +217,51 @@ class SeekerProfileOut(ServiceBaseModel):
 
 class UnifiedProfileUpdate(ServiceBaseModel):
     display_name: str | None = Field(default=None, max_length=120)
+    phone: str | None = Field(default=None, max_length=30)
     phone_e164: str | None = Field(default=None, max_length=30)
     primary_psgc_code: str | None = Field(default=None, max_length=20)
+    address: str | None = Field(default=None, max_length=300)
+    address_line2: str | None = Field(default=None, max_length=200)
     barangay: str | None = Field(default=None, max_length=120)
+    postal_code: str | None = Field(default=None, max_length=20)
+    google_maps_url: str | None = Field(default=None, max_length=500)
     landmark_note: str | None = Field(default=None, max_length=500)
     is_provider_active: bool | None = None
     saved_addresses: list[dict[str, Any]] | None = None
     household_tags: list[str] | None = None
     category_preferences: dict[str, Any] | None = None
+
+    @field_validator("phone")
+    @classmethod
+    def normalize_phone(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        normalized = value.strip()
+        if not normalized:
+            return None
+        if not re.fullmatch(r"[+()0-9\s.-]+", normalized):
+            raise ValueError("Enter a valid phone number")
+        digits = re.sub(r"\D", "", normalized)
+        if not 7 <= len(digits) <= 15:
+            raise ValueError("Enter a valid phone number")
+        return normalized
+
+    @field_validator("postal_code")
+    @classmethod
+    def validate_postal_code(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        normalized = value.strip()
+        if not normalized:
+            return None
+        if not re.fullmatch(r"\d{4}", normalized):
+            raise ValueError("Enter a valid 4-digit Philippine postal code")
+        return normalized
+
+    @field_validator("google_maps_url")
+    @classmethod
+    def validate_google_maps_url(cls, value: str | None) -> str | None:
+        return normalize_google_maps_url(value)
 
 
 class BookingCreate(ServiceBaseModel):

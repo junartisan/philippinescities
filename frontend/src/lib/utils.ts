@@ -56,6 +56,33 @@ export function formatBusinessAddress(
     .join(", ");
 }
 
+interface ProfileAddressLike {
+  address?: string | null;
+  address_line2?: string | null;
+  barangay?: string | null;
+  primary_city?: string | null;
+  province?: string | null;
+  postal_code?: string | null;
+}
+
+export function formatProfileAddress(
+  value: ProfileAddressLike,
+  includeCountry = true,
+): string {
+  return [
+    value.address,
+    value.address_line2,
+    value.barangay,
+    value.primary_city,
+    value.province,
+    value.postal_code,
+    includeCountry ? "Philippines" : null,
+  ]
+    .map((part) => part?.trim())
+    .filter(Boolean)
+    .join(", ");
+}
+
 export function formatDate(value?: string | null): string {
   if (!value) return "—";
   const date = new Date(value);

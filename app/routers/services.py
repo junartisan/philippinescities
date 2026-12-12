@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -7,7 +8,7 @@ from sqlalchemy import func, or_, select, update
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.deps import get_current_active_user
+from app.deps import get_current_active_user, get_profile_confirmation
 from app.models import User
 from app.service_models import (
     Booking,
@@ -50,7 +51,7 @@ from app.service_schemas import (
     VerificationOut,
 )
 from app.service_validation import validate_service_attributes
-from app.utils import unique_slug
+from app.utils import normalize_phone_e164, unique_slug
 
 router = APIRouter(prefix="/v1", tags=["Service marketplace"])
 
@@ -282,13 +283,28 @@ def _seeker_profile(db: Session, user: User) -> SeekerProfile:
     return profile
 
 
-def _seeker_profile_out(user: User, profile: SeekerProfile) -> SeekerProfileOut:
+def _seeker_profile_out(
+    db: Session, user: User, profile: SeekerProfile
+) -> SeekerProfileOut:
+    location = (
+        db.get(LocationPSGC, user.primary_psgc_code)
+        if user.primary_psgc_code
+        else None
+    )
     return SeekerProfileOut(
         user_id=user.id,
         display_name=user.display_name,
+        phone=user.phone,
         phone_e164=user.phone_e164,
         primary_psgc_code=user.primary_psgc_code,
+        primary_city=location.name if location else None,
+        province=location.province if location else None,
+        region=location.region if location else None,
+        address=user.address,
+        address_line2=user.address_line2,
         barangay=user.barangay,
+        postal_code=user.postal_code,
+        google_maps_url=user.google_maps_url,
         landmark_note=user.landmark_note,
         is_provider_active=user.is_provider_active,
         saved_addresses=profile.saved_addresses or [],
@@ -330,7 +346,7 @@ def _profile_out(db: Session, user: User) -> UnifiedProfileOut:
     )
     db.commit()
     return UnifiedProfileOut(
-        user=_seeker_profile_out(user, profile),
+        user=_seeker_profile_out(db, user, profile),
         verifications=[_verification_out(item) for item in verifications],
         service_cards=[_card_out(db, card) for card in cards],
         bookings_as_seeker=[_booking_out(item, user.id) for item in seeker_bookings],
@@ -614,10 +630,23 @@ def get_profile(
 @router.patch("/profile", response_model=UnifiedProfileOut)
 def update_profile(
     payload: UnifiedProfileUpdate,
-    user: User = Depends(get_current_active_user),
+    user: User = Depends(get_profile_confirmation),
     db: Session = Depends(get_db),
 ):
     updates = payload.model_dump(exclude_unset=True)
+    for field in (
+        "display_name",
+        "address",
+        "address_line2",
+        "barangay",
+        "postal_code",
+        "google_maps_url",
+        "landmark_note",
+    ):
+        if field in updates and isinstance(updates[field], str):
+            updates[field] = updates[field].strip() or None
+    if "primary_psgc_code" in updates and not updates["primary_psgc_code"]:
+        updates["primary_psgc_code"] = None
     if "primary_psgc_code" in updates and updates["primary_psgc_code"]:
         if db.get(LocationPSGC, updates["primary_psgc_code"]) is None:
             raise HTTPException(
@@ -626,14 +655,36 @@ def update_profile(
             )
     for field in (
         "display_name",
-        "phone_e164",
         "primary_psgc_code",
+        "address",
+        "address_line2",
         "barangay",
+        "postal_code",
+        "google_maps_url",
         "landmark_note",
         "is_provider_active",
     ):
         if field in updates:
             setattr(user, field, updates[field])
+    if "phone_e164" in updates:
+        user.phone_e164 = updates["phone_e164"]
+        user.phone = updates["phone_e164"]
+    if "phone" in updates:
+        user.phone = updates["phone"]
+        user.phone_e164 = normalize_phone_e164(updates["phone"])
+
+    if user.address:
+        if not (user.primary_psgc_code and user.barangay and user.postal_code):
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="Street address, city, barangay, and postal code are required together",
+            )
+        if not re.fullmatch(r"\d{4}", user.postal_code):
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="Enter a valid 4-digit Philippine postal code",
+            )
+
     profile = _seeker_profile(db, user)
     for field in ("saved_addresses", "household_tags", "category_preferences"):
         if field in updates and updates[field] is not None:

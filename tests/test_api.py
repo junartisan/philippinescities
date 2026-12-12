@@ -1737,6 +1737,46 @@ def test_cover_image_upload_limit(client):
     assert rejected.status_code == 413
 
 
+def test_avatar_upload_requires_profile_confirmation(client):
+    from pathlib import Path
+    from urllib.parse import urlparse
+
+    register(client, "avatar-uploader@example.com", "Avatar Uploader")
+    headers = login(client, "avatar-uploader@example.com", "password123")
+    png = b"\x89PNG\r\n\x1a\n" + b"0" * 64
+
+    unconfirmed = client.post(
+        "/api/uploads/avatar",
+        headers=headers,
+        files={"file": ("avatar.png", png, "image/png")},
+    )
+    assert unconfirmed.status_code == 428, unconfirmed.text
+
+    confirmation = client.post(
+        "/api/auth/confirm-password",
+        headers=headers,
+        json={"password": "password123"},
+    )
+    assert confirmation.status_code == 200, confirmation.text
+    confirmed_headers = {
+        **headers,
+        "X-Profile-Confirmation": confirmation.json()["token"],
+    }
+
+    uploaded = client.post(
+        "/api/uploads/avatar",
+        headers=confirmed_headers,
+        files={"file": ("avatar.png", png, "image/png")},
+    )
+    assert uploaded.status_code == 201, uploaded.text
+    payload = uploaded.json()
+    assert payload["size"] == len(png)
+    assert "/uploads/avatars/" in payload["url"]
+    path = Path("uploads") / urlparse(payload["url"]).path.removeprefix("/uploads/")
+    assert path.exists()
+    path.unlink()
+
+
 def test_business_photo_management(client):
     from pathlib import Path
     from urllib.parse import urlparse

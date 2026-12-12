@@ -34,9 +34,25 @@ def ensure_schema(engine: Engine) -> None:
             connection.exec_driver_sql(
                 "ALTER TABLE users ADD COLUMN primary_psgc_code VARCHAR(20)"
             )
+        if "address" not in existing:
+            connection.exec_driver_sql(
+                "ALTER TABLE users ADD COLUMN address VARCHAR(300)"
+            )
+        if "address_line2" not in existing:
+            connection.exec_driver_sql(
+                "ALTER TABLE users ADD COLUMN address_line2 VARCHAR(200)"
+            )
         if "barangay" not in existing:
             connection.exec_driver_sql(
                 "ALTER TABLE users ADD COLUMN barangay VARCHAR(120)"
+            )
+        if "postal_code" not in existing:
+            connection.exec_driver_sql(
+                "ALTER TABLE users ADD COLUMN postal_code VARCHAR(20)"
+            )
+        if "google_maps_url" not in existing:
+            connection.exec_driver_sql(
+                "ALTER TABLE users ADD COLUMN google_maps_url VARCHAR(500)"
             )
         if "landmark_note" not in existing:
             connection.exec_driver_sql(

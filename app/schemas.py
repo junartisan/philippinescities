@@ -178,8 +178,39 @@ class UserRegister(StrictModel):
 
 class UserUpdate(StrictModel):
     full_name: str | None = Field(default=None, min_length=2, max_length=120)
+    display_name: str | None = Field(default=None, max_length=120)
     phone: str | None = Field(default=None, max_length=30)
-    password: str | None = Field(default=None, min_length=8, max_length=128)
+    avatar_url: str | None = Field(default=None, max_length=500)
+
+    @field_validator("avatar_url")
+    @classmethod
+    def _clean_avatar_url(cls, value: str | None) -> str | None:
+        return normalize_http_url(value, "Avatar URL")
+
+
+class ProfileConfirmationRequest(StrictModel):
+    password: str = Field(min_length=1, max_length=128)
+
+
+class ProfileConfirmationOut(StrictModel):
+    token: str
+    expires_at: datetime
+
+
+class PasswordChangeRequest(StrictModel):
+    current_password: str = Field(min_length=1, max_length=128)
+    new_password: str = Field(min_length=8, max_length=128)
+
+    @field_validator("new_password")
+    @classmethod
+    def validate_new_password(cls, value: str) -> str:
+        if len(value.encode("utf-8")) > 72:
+            raise ValueError("Password must be at most 72 bytes")
+        if not any(character.isalpha() for character in value):
+            raise ValueError("Password must include at least one letter")
+        if not any(character.isdigit() for character in value):
+            raise ValueError("Password must include at least one number")
+        return value
 
 
 class AdminUserUpdate(StrictModel):
@@ -205,7 +236,11 @@ class UserOut(ORMModel):
     phone_e164: str | None = None
     avatar_url: str | None
     primary_psgc_code: str | None = None
+    address: str | None = None
+    address_line2: str | None = None
     barangay: str | None = None
+    postal_code: str | None = None
+    google_maps_url: str | None = None
     landmark_note: str | None = None
     is_provider_active: bool = False
     role: UserRole

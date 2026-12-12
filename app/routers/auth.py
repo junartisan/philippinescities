@@ -1,3 +1,4 @@
+from datetime import timedelta
 from urllib.parse import urlencode
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
@@ -7,13 +8,15 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.auth_guard import (
+    client_ip,
+    enforce_auth_rate_limit,
     guard_email_request,
     guard_login,
     guard_registration,
 )
 from app.config import settings
 from app.database import get_db
-from app.deps import get_current_active_user
+from app.deps import get_current_active_user, get_profile_confirmation
 from app.models import User
 from app.oauth import (
     OAuthFlowError,
@@ -38,6 +41,9 @@ from app.schemas import (
     MessageOut,
     OAuthExchangeRequest,
     OAuthProviders,
+    PasswordChangeRequest,
+    ProfileConfirmationOut,
+    ProfileConfirmationRequest,
     RegisterResponse,
     ResendVerificationRequest,
     ResetPasswordRequest,
@@ -55,6 +61,7 @@ from app.security import (
     create_access_token,
     create_email_verification_token,
     create_password_reset_token,
+    create_profile_confirmation_token,
     create_two_factor_challenge_token,
     decode_email_verification_token,
     decode_password_reset_token,
@@ -62,6 +69,7 @@ from app.security import (
     hash_password,
     verify_password,
 )
+from app.utils import normalize_phone_e164
 from app.two_factor import (
     consume_recovery_code,
     decrypt_totp_secret,
@@ -104,6 +112,7 @@ def register(
         hashed_password=hash_password(payload.password),
         full_name=payload.full_name.strip(),
         phone=payload.phone,
+        phone_e164=normalize_phone_e164(payload.phone),
     )
     db.add(user)
     db.commit()
@@ -158,6 +167,61 @@ def login(
             detail="Please confirm your email address before logging in.",
         )
     return _login_response(user)
+
+
+@router.post("/confirm-password", response_model=ProfileConfirmationOut)
+def confirm_password(
+    payload: ProfileConfirmationRequest,
+    request: Request,
+    user: User = Depends(get_current_active_user),
+    db: Session = Depends(get_db),
+):
+    enforce_auth_rate_limit(
+        db, "profile-confirm:ip", client_ip(request), settings.auth_login_ip_limit
+    )
+    enforce_auth_rate_limit(
+        db, "profile-confirm:user", str(user.id), settings.auth_login_email_limit
+    )
+    if not verify_password(payload.password, user.hashed_password):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Incorrect password",
+        )
+    token = create_profile_confirmation_token(user.id, user.hashed_password)
+    return ProfileConfirmationOut(
+        token=token,
+        expires_at=utcnow()
+        + timedelta(minutes=settings.profile_confirmation_expire_minutes),
+    )
+
+
+@router.post("/change-password", response_model=MessageOut)
+def change_password(
+    payload: PasswordChangeRequest,
+    request: Request,
+    user: User = Depends(get_current_active_user),
+    db: Session = Depends(get_db),
+):
+    enforce_auth_rate_limit(
+        db, "change-password:ip", client_ip(request), settings.auth_login_ip_limit
+    )
+    enforce_auth_rate_limit(
+        db, "change-password:user", str(user.id), settings.auth_login_email_limit
+    )
+    if not verify_password(payload.current_password, user.hashed_password):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Current password is incorrect",
+        )
+    if verify_password(payload.new_password, user.hashed_password):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="New password must be different from your current password",
+        )
+    user.hashed_password = hash_password(payload.new_password)
+    db.add(user)
+    db.commit()
+    return MessageOut(message="Password updated.")
 
 
 @router.post("/verify-email", response_model=MessageOut)
@@ -451,7 +515,7 @@ def read_me(user: User = Depends(get_current_active_user)):
 @router.patch("/me", response_model=UserOut)
 def update_me(
     payload: UserUpdate,
-    user: User = Depends(get_current_active_user),
+    user: User = Depends(get_profile_confirmation),
     db: Session = Depends(get_db),
 ):
     data = payload.model_dump(exclude_unset=True)
@@ -461,11 +525,10 @@ def update_me(
         )
     if "full_name" in data:
         data["full_name"] = data["full_name"].strip()
-    password = data.pop("password", None)
     for field, value in data.items():
         setattr(user, field, value)
-    if password:
-        user.hashed_password = hash_password(password)
+    if "phone" in data:
+        user.phone_e164 = normalize_phone_e164(data["phone"])
     db.add(user)
     db.commit()
     db.refresh(user)

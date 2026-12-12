@@ -43,7 +43,11 @@ export interface User {
   phone_e164?: string | null;
   avatar_url: string | null;
   primary_psgc_code?: string | null;
+  address?: string | null;
+  address_line2?: string | null;
   barangay?: string | null;
+  postal_code?: string | null;
+  google_maps_url?: string | null;
   landmark_note?: string | null;
   is_provider_active?: boolean;
   role: Role;

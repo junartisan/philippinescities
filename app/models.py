@@ -205,7 +205,11 @@ class User(TimestampMixin, Base):
     primary_psgc_code: Mapped[str | None] = mapped_column(
         ForeignKey("location_psgc.psgc_code", ondelete="SET NULL"), index=True
     )
+    address: Mapped[str | None] = mapped_column(String(300))
+    address_line2: Mapped[str | None] = mapped_column(String(200))
     barangay: Mapped[str | None] = mapped_column(String(120))
+    postal_code: Mapped[str | None] = mapped_column(String(20))
+    google_maps_url: Mapped[str | None] = mapped_column(String(500))
     landmark_note: Mapped[str | None] = mapped_column(String(500))
     is_provider_active: Mapped[bool] = mapped_column(default=False, index=True, nullable=False)
     google_id: Mapped[str | None] = mapped_column(String(255), unique=True, index=True)

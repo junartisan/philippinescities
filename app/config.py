@@ -26,6 +26,7 @@ class Settings(BaseSettings):
     max_json_body_bytes: int = 2 * 1024 * 1024
     max_multipart_body_bytes: int = 8 * 1024 * 1024
     max_cover_image_bytes: int = 5 * 1024 * 1024
+    max_avatar_image_bytes: int = 5 * 1024 * 1024
     google_client_id: str | None = None
     google_client_secret: str | None = None
     facebook_app_id: str | None = None
@@ -43,6 +44,7 @@ class Settings(BaseSettings):
     email_verification_expire_minutes: int = 60 * 24
     password_reset_expire_minutes: int = 60
     two_factor_challenge_expire_minutes: int = 10
+    profile_confirmation_expire_minutes: int = 10
 
     turnstile_secret_key: str | None = None
     auth_rate_limit_enabled: bool = True

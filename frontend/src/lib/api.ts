@@ -35,6 +35,7 @@ export interface ApiOptions {
   body?: unknown;
   form?: Record<string, string>;
   formData?: FormData;
+  headers?: Record<string, string>;
   auth?: boolean;
 }
 
@@ -76,7 +77,10 @@ export async function api<T>(
     (options.body !== undefined || options.form || options.formData
       ? "POST"
       : "GET");
-  const headers: Record<string, string> = { Accept: "application/json" };
+  const headers: Record<string, string> = {
+    Accept: "application/json",
+    ...options.headers,
+  };
   const token = options.auth === false ? null : getToken();
   if (token) headers.Authorization = `Bearer ${token}`;
 

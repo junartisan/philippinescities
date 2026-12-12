@@ -1,8 +1,20 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { Badge, buttonClass, Field, inputClass, selectClass, textareaClass } from "@/components/ui";
-import { api, errorMessage } from "@/lib/api";
+import {
+  AddressFields,
+  addressFromProfile,
+  validateAddress,
+} from "@/components/address-fields";
+import { useProfileConfirmation } from "@/components/profile-confirmation";
+import {
+  Badge,
+  buttonClass,
+  Field,
+  inputClass,
+  selectClass,
+} from "@/components/ui";
+import { ApiError, api, errorMessage } from "@/lib/api";
 import {
   verificationLabels,
   type MarketplaceLocation,
@@ -17,11 +29,12 @@ type Props = {
 };
 
 export function ProfileEditor({ profile, cities, onSaved }: Props) {
+  const { ensureConfirmation, clearConfirmation } = useProfileConfirmation();
   const [displayName, setDisplayName] = useState(profile.user.display_name ?? "");
-  const [phone, setPhone] = useState(profile.user.phone_e164 ?? "");
-  const [cityCode, setCityCode] = useState(profile.user.primary_psgc_code ?? "");
-  const [barangay, setBarangay] = useState(profile.user.barangay ?? "");
-  const [landmark, setLandmark] = useState(profile.user.landmark_note ?? "");
+  const [phone, setPhone] = useState(
+    profile.user.phone ?? profile.user.phone_e164 ?? "",
+  );
+  const [address, setAddress] = useState(() => addressFromProfile(profile.user));
   const [providerActive, setProviderActive] = useState(profile.user.is_provider_active);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
@@ -36,21 +49,45 @@ export function ProfileEditor({ profile, cities, onSaved }: Props) {
 
   async function saveProfile(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setSaving(true);
     setError("");
     setMessage("");
+    const addressError = validateAddress(address);
+    if (addressError) {
+      setError(addressError);
+      return;
+    }
+    setSaving(true);
     try {
-      const next = await api<UnifiedProfile>("/api/v1/profile", {
-        method: "PATCH",
-        body: {
-          display_name: displayName || null,
-          phone_e164: phone || null,
-          primary_psgc_code: cityCode || null,
-          barangay: barangay || null,
-          landmark_note: landmark || null,
-          is_provider_active: providerActive,
-        },
-      });
+      const body = {
+        display_name: displayName || null,
+        phone: phone || null,
+        primary_psgc_code: address.cityCode || null,
+        address: address.address || null,
+        address_line2: address.addressLine2 || null,
+        barangay: address.barangay || null,
+        postal_code: address.postalCode || null,
+        google_maps_url: address.googleMapsUrl || null,
+        landmark_note: address.landmarkNote || null,
+        is_provider_active: providerActive,
+      };
+      let confirmation = await ensureConfirmation();
+      let next: UnifiedProfile;
+      try {
+        next = await api<UnifiedProfile>("/api/v1/profile", {
+          method: "PATCH",
+          headers: { "X-Profile-Confirmation": confirmation },
+          body,
+        });
+      } catch (err) {
+        if (!(err instanceof ApiError) || err.status !== 428) throw err;
+        clearConfirmation();
+        confirmation = await ensureConfirmation();
+        next = await api<UnifiedProfile>("/api/v1/profile", {
+          method: "PATCH",
+          headers: { "X-Profile-Confirmation": confirmation },
+          body,
+        });
+      }
       onSaved(next);
       setMessage("Profile updated.");
     } catch (err) {
@@ -104,52 +141,25 @@ export function ProfileEditor({ profile, cities, onSaved }: Props) {
               placeholder="How customers see you"
             />
           </Field>
-          <Field label="Phone (E.164)" htmlFor="phone">
+          <Field label="Phone" htmlFor="phone" hint="Philippine mobile or landline number.">
             <input
               id="phone"
               value={phone}
               onChange={(event) => setPhone(event.target.value)}
               className={inputClass}
-              placeholder="+639171234567"
-            />
-          </Field>
-          <Field label="Primary city" htmlFor="primary-city">
-            <select
-              id="primary-city"
-              value={cityCode}
-              onChange={(event) => setCityCode(event.target.value)}
-              className={selectClass}
-            >
-              <option value="">Select a city</option>
-              {cities.map((city) => (
-                <option key={city.psgc_code} value={city.psgc_code}>
-                  {[city.name, city.province].filter(Boolean).join(", ")}
-                </option>
-              ))}
-            </select>
-          </Field>
-          <Field label="Barangay" htmlFor="barangay">
-            <input
-              id="barangay"
-              value={barangay}
-              onChange={(event) => setBarangay(event.target.value)}
-              className={inputClass}
+              placeholder="+63 917 123 4567"
+              autoComplete="tel"
             />
           </Field>
           <div className="sm:col-span-2">
-            <Field
-              label="Landmark or access notes"
-              htmlFor="landmark"
-              hint="Optional. Only share what you are comfortable showing publicly."
-            >
-              <textarea
-                id="landmark"
-                value={landmark}
-                onChange={(event) => setLandmark(event.target.value)}
-                className={textareaClass}
-                rows={3}
-              />
-            </Field>
+            <AddressFields
+              value={address}
+              onChange={(patch) =>
+                setAddress((current) => ({ ...current, ...patch }))
+              }
+              cities={cities}
+              idPrefix="service-address"
+            />
           </div>
           <label className="sm:col-span-2 flex items-start gap-3 rounded-xl border border-emerald-100 bg-emerald-50/50 p-4 text-sm text-slate-700">
             <input
