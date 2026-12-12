@@ -9,7 +9,7 @@ import { serviceDirectoryPillars } from "@/lib/service-directory";
 import type { ServiceCard, ServiceCategory } from "@/lib/marketplace";
 
 type Props = {
-  params: Promise<{ category: string }>;
+  params: Promise<{ city: string }>;
   searchParams: Promise<{ q?: string | string[] }>;
 };
 
@@ -26,7 +26,7 @@ async function loadCategory(slug: string, query: string) {
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const { category: slug } = await params;
+  const { city: slug } = await params;
   const { category } = await loadCategory(slug, "");
   if (!category) notFound();
 
@@ -51,7 +51,7 @@ export default async function ServiceCategoryPage({
   params,
   searchParams,
 }: Props) {
-  const { category: slug } = await params;
+  const { city: slug } = await params;
   const { q } = await searchParams;
   const query = typeof q === "string" ? q.trim().slice(0, 120) : "";
   const { category, cards } = await loadCategory(slug, query);
