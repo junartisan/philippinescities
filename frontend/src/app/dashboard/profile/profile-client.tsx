@@ -8,6 +8,10 @@ import {
   type AddressValue,
 } from "@/components/address-fields";
 import { useAuth } from "@/components/auth-provider";
+import {
+  AdditionalMobileNumbers,
+  MobileNumberInput,
+} from "@/components/mobile-numbers";
 import { useProfileConfirmation } from "@/components/profile-confirmation";
 import { TwoFactorSettings } from "@/components/two-factor-settings";
 import {
@@ -21,6 +25,10 @@ import {
 import { ApiError, api, errorMessage } from "@/lib/api";
 import type { MarketplaceLocation, UnifiedProfile } from "@/lib/marketplace";
 import type { User } from "@/lib/types";
+import {
+  buildMobilePayload,
+  localMobileDigits,
+} from "@/lib/phone";
 import { formatProfileAddress } from "@/lib/utils";
 
 export default function ProfileClient() {
@@ -36,7 +44,12 @@ export default function ProfileClient() {
 
   const [fullName, setFullName] = useState(user?.full_name ?? "");
   const [displayName, setDisplayName] = useState(user?.display_name ?? "");
-  const [phone, setPhone] = useState(user?.phone ?? "");
+  const [phone, setPhone] = useState(() =>
+    localMobileDigits(user?.phone_e164 ?? user?.phone),
+  );
+  const [additionalPhones, setAdditionalPhones] = useState<string[]>(() =>
+    (user?.additional_phones ?? []).map(localMobileDigits),
+  );
   const [avatarUrl, setAvatarUrl] = useState(user?.avatar_url ?? "");
   const [address, setAddress] = useState<AddressValue>(() =>
     addressFromProfile(user ?? {}),
@@ -63,7 +76,14 @@ export default function ProfileClient() {
         setProfile(profileData);
         setCities(cityData);
         setDisplayName(profileData.user.display_name ?? "");
-        setPhone(profileData.user.phone ?? profileData.user.phone_e164 ?? "");
+        setPhone(
+          localMobileDigits(
+            profileData.user.phone_e164 ?? profileData.user.phone,
+          ),
+        );
+        setAdditionalPhones(
+          (profileData.user.additional_phones ?? []).map(localMobileDigits),
+        );
         setAddress(addressFromProfile(profileData.user));
       })
       .catch((err) => {
@@ -105,6 +125,11 @@ export default function ProfileClient() {
       setError("Full name is required.");
       return;
     }
+    const mobile = buildMobilePayload(phone, additionalPhones);
+    if (mobile.error) {
+      setError(mobile.error);
+      return;
+    }
     const addressError = validateAddress(address);
     if (addressError) {
       setError(addressError);
@@ -120,7 +145,8 @@ export default function ProfileClient() {
           body: {
             full_name: fullName.trim(),
             display_name: displayName.trim() || null,
-            phone: phone.trim() || null,
+            phone: mobile.primary,
+            additional_phones: mobile.additional,
             avatar_url: avatarUrl || null,
           },
         });
@@ -259,16 +285,22 @@ export default function ProfileClient() {
                 placeholder="How customers see you"
               />
             </Field>
-            <Field label="Phone" htmlFor="profile-phone">
-              <input
+            <Field
+              label="Mobile number"
+              htmlFor="profile-phone"
+              hint="Required. Enter the 10 digits after +63."
+            >
+              <MobileNumberInput
                 id="profile-phone"
-                className={inputClass}
                 value={phone}
-                onChange={(event) => setPhone(event.target.value)}
-                placeholder="+63 917 123 4567"
-                autoComplete="tel"
+                onChange={setPhone}
               />
             </Field>
+            <AdditionalMobileNumbers
+              values={additionalPhones}
+              onChange={setAdditionalPhones}
+              idPrefix="profile-additional-phone"
+            />
             <Field
               label="Email"
               htmlFor="profile-email"

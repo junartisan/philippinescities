@@ -58,6 +58,14 @@ function OAuthCallbackInner() {
     oauthLogin(code)
       .then((result) => {
         if (!active) return;
+        if (result.phoneRequired && result.phoneToken) {
+          const params = new URLSearchParams({
+            token: result.phoneToken,
+            next,
+          });
+          router.replace(`/auth/complete-phone?${params.toString()}`);
+          return;
+        }
         if (result.mfaRequired && result.challengeToken) {
           setChallengeToken(result.challengeToken);
           return;

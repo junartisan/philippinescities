@@ -6,6 +6,10 @@ import {
   addressFromProfile,
   validateAddress,
 } from "@/components/address-fields";
+import {
+  AdditionalMobileNumbers,
+  MobileNumberInput,
+} from "@/components/mobile-numbers";
 import { useProfileConfirmation } from "@/components/profile-confirmation";
 import {
   Badge,
@@ -21,6 +25,7 @@ import {
   type UnifiedProfile,
   type VerificationType,
 } from "@/lib/marketplace";
+import { buildMobilePayload, localMobileDigits } from "@/lib/phone";
 
 type Props = {
   profile: UnifiedProfile;
@@ -31,8 +36,11 @@ type Props = {
 export function ProfileEditor({ profile, cities, onSaved }: Props) {
   const { ensureConfirmation, clearConfirmation } = useProfileConfirmation();
   const [displayName, setDisplayName] = useState(profile.user.display_name ?? "");
-  const [phone, setPhone] = useState(
-    profile.user.phone ?? profile.user.phone_e164 ?? "",
+  const [phone, setPhone] = useState(() =>
+    localMobileDigits(profile.user.phone_e164 ?? profile.user.phone),
+  );
+  const [additionalPhones, setAdditionalPhones] = useState<string[]>(() =>
+    (profile.user.additional_phones ?? []).map(localMobileDigits),
   );
   const [address, setAddress] = useState(() => addressFromProfile(profile.user));
   const [providerActive, setProviderActive] = useState(profile.user.is_provider_active);
@@ -51,6 +59,11 @@ export function ProfileEditor({ profile, cities, onSaved }: Props) {
     event.preventDefault();
     setError("");
     setMessage("");
+    const mobile = buildMobilePayload(phone, additionalPhones);
+    if (mobile.error) {
+      setError(mobile.error);
+      return;
+    }
     const addressError = validateAddress(address);
     if (addressError) {
       setError(addressError);
@@ -60,7 +73,8 @@ export function ProfileEditor({ profile, cities, onSaved }: Props) {
     try {
       const body = {
         display_name: displayName || null,
-        phone: phone || null,
+        phone: mobile.primary,
+        additional_phones: mobile.additional,
         primary_psgc_code: address.cityCode || null,
         address: address.address || null,
         address_line2: address.addressLine2 || null,
@@ -141,16 +155,18 @@ export function ProfileEditor({ profile, cities, onSaved }: Props) {
               placeholder="How customers see you"
             />
           </Field>
-          <Field label="Phone" htmlFor="phone" hint="Philippine mobile or landline number.">
-            <input
-              id="phone"
-              value={phone}
-              onChange={(event) => setPhone(event.target.value)}
-              className={inputClass}
-              placeholder="+63 917 123 4567"
-              autoComplete="tel"
-            />
+          <Field
+            label="Mobile number"
+            htmlFor="phone"
+            hint="Required. Enter the 10 digits after +63."
+          >
+            <MobileNumberInput id="phone" value={phone} onChange={setPhone} />
           </Field>
+          <AdditionalMobileNumbers
+            values={additionalPhones}
+            onChange={setAdditionalPhones}
+            idPrefix="service-additional-phone"
+          />
           <div className="sm:col-span-2">
             <AddressFields
               value={address}

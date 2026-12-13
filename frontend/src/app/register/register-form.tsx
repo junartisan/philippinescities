@@ -8,6 +8,7 @@ import { useAuth } from "@/components/auth-provider";
 import { AuthShell } from "@/components/auth-shell";
 import { OAuthButtons } from "@/components/oauth-buttons";
 import { TurnstileWidget } from "@/components/turnstile-widget";
+import { MobileNumberInput } from "@/components/mobile-numbers";
 import {
   Alert,
   buttonClass,
@@ -15,6 +16,7 @@ import {
   inputClass,
   Spinner,
 } from "@/components/ui";
+import { normalizePhilippineMobile, PH_MOBILE_ERROR } from "@/lib/phone";
 import { safeNextPath } from "@/lib/utils";
 
 const turnstileSiteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
@@ -52,6 +54,11 @@ export function RegisterForm() {
       setError("Passwords do not match.");
       return;
     }
+    const mobile = normalizePhilippineMobile(phone);
+    if (!mobile) {
+      setError(PH_MOBILE_ERROR);
+      return;
+    }
     if (turnstileSiteKey && !turnstileToken) {
       setError("Please complete the verification challenge.");
       return;
@@ -61,7 +68,7 @@ export function RegisterForm() {
       const result = await register({
         full_name: fullName.trim(),
         email: email.trim(),
-        phone: phone.trim() || undefined,
+        phone: mobile,
         password,
         turnstile_token: turnstileToken || undefined,
       });
@@ -120,15 +127,12 @@ export function RegisterForm() {
             required
           />
         </Field>
-        <Field label="Phone (optional)" htmlFor="phone">
-          <input
-            id="phone"
-            className={inputClass}
-            value={phone}
-            onChange={(event) => setPhone(event.target.value)}
-            autoComplete="tel"
-            placeholder="+63 9xx xxx xxxx"
-          />
+        <Field
+          label="Mobile number"
+          htmlFor="phone"
+          hint="Required. Enter the 10 digits after +63."
+        >
+          <MobileNumberInput id="phone" value={phone} onChange={setPhone} />
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Password" htmlFor="password">

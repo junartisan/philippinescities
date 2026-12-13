@@ -81,6 +81,7 @@ from app.schemas import (
     UserOut,
 )
 from app.utils import (
+    normalize_phone_e164,
     plain_text_length,
     sanitize_post_body,
     slugify,
@@ -1838,6 +1839,7 @@ def update_user_profile(
     if "phone" in changes:
         phone = changes["phone"]
         user.phone = phone.strip() if phone and phone.strip() else None
+        user.phone_e164 = normalize_phone_e164(user.phone)
 
     if "avatar_url" in changes:
         avatar_url = changes["avatar_url"]

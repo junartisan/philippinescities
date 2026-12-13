@@ -127,6 +127,24 @@ def read_oauth_code(code: str) -> int:
         ) from exc
 
 
+def create_oauth_phone_token(user_id: int) -> str:
+    return _encode_scoped_token(
+        {"purpose": "oauth_phone", "sub": str(user_id)},
+        minutes=10,
+    )
+
+
+def read_oauth_phone_token(token: str) -> int:
+    try:
+        payload = _decode_scoped_token(token, "oauth_phone")
+        return int(payload["sub"])
+    except (KeyError, TypeError, ValueError, HTTPException) as exc:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or expired mobile number request",
+        ) from exc
+
+
 def authorization_url(provider: str, state: str) -> str:
     redirect_uri = _provider_redirect_uri(provider)
     if provider == "google":

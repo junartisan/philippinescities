@@ -21,7 +21,7 @@ interface RegisterInput {
   email: string;
   password: string;
   full_name: string;
-  phone?: string;
+  phone: string;
   turnstile_token?: string;
 }
 
@@ -34,11 +34,15 @@ interface LoginApiResponse {
   access_token?: string | null;
   mfa_required?: boolean;
   challenge_token?: string | null;
+  phone_required?: boolean;
+  phone_token?: string | null;
 }
 
 export interface LoginResult {
   mfaRequired: boolean;
   challengeToken?: string;
+  phoneRequired?: boolean;
+  phoneToken?: string;
 }
 
 interface AuthContextValue {
@@ -46,6 +50,7 @@ interface AuthContextValue {
   loading: boolean;
   login: (email: string, password: string) => Promise<LoginResult>;
   oauthLogin: (code: string) => Promise<LoginResult>;
+  completeOAuthPhone: (phoneToken: string, phone: string) => Promise<LoginResult>;
   verifyTwoFactor: (challengeToken: string, code: string) => Promise<void>;
   register: (input: RegisterInput) => Promise<RegisterResponse>;
   logout: () => void;
@@ -128,6 +133,31 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         body: { code },
         auth: false,
       });
+      if (result.phone_required) {
+        if (!result.phone_token) {
+          throw new Error("Unable to complete sign-in. Please try again.");
+        }
+        return {
+          mfaRequired: false,
+          phoneRequired: true,
+          phoneToken: result.phone_token,
+        };
+      }
+      return finishLogin(result);
+    },
+    [finishLogin],
+  );
+
+  const completeOAuthPhone = useCallback(
+    async (phoneToken: string, phone: string) => {
+      const result = await api<LoginApiResponse>(
+        "/api/auth/oauth/complete-phone",
+        {
+          method: "POST",
+          body: { phone_token: phoneToken, phone },
+          auth: false,
+        },
+      );
       return finishLogin(result);
     },
     [finishLogin],
@@ -168,6 +198,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       loading,
       login,
       oauthLogin,
+      completeOAuthPhone,
       verifyTwoFactor,
       register,
       logout,
@@ -179,6 +210,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       loading,
       login,
       oauthLogin,
+      completeOAuthPhone,
       verifyTwoFactor,
       register,
       logout,

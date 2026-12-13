@@ -51,7 +51,11 @@ from app.service_schemas import (
     VerificationOut,
 )
 from app.service_validation import validate_service_attributes
-from app.utils import normalize_phone_e164, unique_slug
+from app.utils import (
+    normalize_additional_phones,
+    normalize_ph_mobile_e164,
+    unique_slug,
+)
 
 router = APIRouter(prefix="/v1", tags=["Service marketplace"])
 
@@ -296,6 +300,7 @@ def _seeker_profile_out(
         display_name=user.display_name,
         phone=user.phone,
         phone_e164=user.phone_e164,
+        additional_phones=user.additional_phones or [],
         primary_psgc_code=user.primary_psgc_code,
         primary_city=location.name if location else None,
         province=location.province if location else None,
@@ -667,11 +672,29 @@ def update_profile(
         if field in updates:
             setattr(user, field, updates[field])
     if "phone_e164" in updates:
-        user.phone_e164 = updates["phone_e164"]
-        user.phone = updates["phone_e164"]
+        normalized = normalize_ph_mobile_e164(updates["phone_e164"])
+        if normalized is None:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="Enter a valid 12-digit Philippine mobile number",
+            )
+        user.phone = normalized
+        user.phone_e164 = normalized
     if "phone" in updates:
         user.phone = updates["phone"]
-        user.phone_e164 = normalize_phone_e164(updates["phone"])
+        user.phone_e164 = updates["phone"]
+
+    if "phone" in updates or "phone_e164" in updates or "additional_phones" in updates:
+        try:
+            user.additional_phones = normalize_additional_phones(
+                updates.get("additional_phones", user.additional_phones or []),
+                user.phone,
+            )
+        except ValueError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail=str(exc),
+            ) from exc
 
     if user.address:
         if not (user.primary_psgc_code and user.barangay and user.postal_code):

@@ -21,6 +21,7 @@ from app.models import (
     User,
     utcnow,
 )
+from app.oauth import create_oauth_code
 from app.rate_limit import limiter
 from app.seed import seed_directory
 
@@ -37,7 +38,12 @@ def login(client, email, password):
 def register(client, email, full_name):
     response = client.post(
         "/api/auth/register",
-        json={"email": email, "password": "password123", "full_name": full_name},
+        json={
+            "email": email,
+            "password": "password123",
+            "full_name": full_name,
+            "phone": "+639171234567",
+        },
     )
     assert response.status_code == 201, response.text
     with SessionLocal() as db:
@@ -1014,6 +1020,127 @@ def test_oauth_endpoints(client):
         json={"code": "not-a-valid-exchange-code"},
     )
     assert invalid_exchange.status_code == 401
+
+
+def test_oauth_user_must_complete_mobile_number(client):
+    with SessionLocal() as db:
+        user = User(
+            email="oauth-phone-required@example.com",
+            hashed_password="unused-hash",
+            full_name="OAuth Phone Required",
+            google_id="google-phone-required",
+            email_verified_at=utcnow(),
+        )
+        db.add(user)
+        db.commit()
+        db.refresh(user)
+        user_id = user.id
+
+    exchanged = client.post(
+        "/api/auth/oauth/exchange",
+        json={"code": create_oauth_code(user_id)},
+    )
+    assert exchanged.status_code == 200, exchanged.text
+    exchange_data = exchanged.json()
+    assert exchange_data["phone_required"] is True
+    assert exchange_data["access_token"] is None
+    phone_token = exchange_data["phone_token"]
+    assert phone_token
+
+    invalid = client.post(
+        "/api/auth/oauth/complete-phone",
+        json={"phone_token": phone_token, "phone": "0288888888"},
+    )
+    assert invalid.status_code == 422, invalid.text
+
+    completed = client.post(
+        "/api/auth/oauth/complete-phone",
+        json={"phone_token": phone_token, "phone": "09171234567"},
+    )
+    assert completed.status_code == 200, completed.text
+    completed_data = completed.json()
+    assert completed_data["phone_required"] is False
+    assert completed_data["access_token"]
+
+    me = client.get(
+        "/api/auth/me",
+        headers={"Authorization": f"Bearer {completed_data['access_token']}"},
+    )
+    assert me.status_code == 200, me.text
+    assert me.json()["phone"] == "+639171234567"
+    assert me.json()["phone_e164"] == "+639171234567"
+
+    invalid_token = client.post(
+        "/api/auth/oauth/complete-phone",
+        json={
+            "phone_token": "not-a-valid-phone-token",
+            "phone": "+639171234567",
+        },
+    )
+    assert invalid_token.status_code == 401
+
+    with SessionLocal() as db:
+        stored = db.get(User, user_id)
+        assert stored is not None
+        assert stored.phone == "+639171234567"
+        assert stored.phone_e164 == "+639171234567"
+
+    with SessionLocal() as db:
+        existing = User(
+            email="oauth-phone-existing@example.com",
+            hashed_password="unused-hash",
+            full_name="OAuth Phone Existing",
+            google_id="google-phone-existing",
+            phone="+639181234567",
+            phone_e164="+639181234567",
+            email_verified_at=utcnow(),
+        )
+        db.add(existing)
+        db.commit()
+        db.refresh(existing)
+        existing_id = existing.id
+
+    existing_exchange = client.post(
+        "/api/auth/oauth/exchange",
+        json={"code": create_oauth_code(existing_id)},
+    )
+    assert existing_exchange.status_code == 200, existing_exchange.text
+    existing_data = existing_exchange.json()
+    assert existing_data["phone_required"] is False
+    assert existing_data["access_token"]
+
+
+def test_oauth_phone_completion_still_requires_two_factor(client):
+    with SessionLocal() as db:
+        user = User(
+            email="oauth-phone-2fa@example.com",
+            hashed_password="unused-hash",
+            full_name="OAuth Phone 2FA",
+            google_id="google-phone-2fa",
+            email_verified_at=utcnow(),
+            totp_enabled_at=utcnow(),
+        )
+        db.add(user)
+        db.commit()
+        db.refresh(user)
+        user_id = user.id
+
+    exchanged = client.post(
+        "/api/auth/oauth/exchange",
+        json={"code": create_oauth_code(user_id)},
+    )
+    assert exchanged.status_code == 200, exchanged.text
+    phone_token = exchanged.json()["phone_token"]
+
+    completed = client.post(
+        "/api/auth/oauth/complete-phone",
+        json={"phone_token": phone_token, "phone": "+639171234567"},
+    )
+    assert completed.status_code == 200, completed.text
+    completed_data = completed.json()
+    assert completed_data["mfa_required"] is True
+    assert completed_data["challenge_token"]
+    assert completed_data["access_token"] is None
 
 
 def test_city_blog_flow(client):
@@ -2474,6 +2601,7 @@ def test_registration_rejects_disposable_email(client):
             "email": "spam@mailinator.com",
             "password": "password123",
             "full_name": "Spam User",
+            "phone": "+639171234567",
         },
     )
     assert response.status_code == 400, response.text
@@ -2488,6 +2616,7 @@ def test_registration_requires_turnstile_when_configured(client, monkeypatch):
             "email": "challenge@example.com",
             "password": "password123",
             "full_name": "Challenge User",
+            "phone": "+639171234567",
         },
     )
     assert response.status_code == 400, response.text
@@ -2508,6 +2637,7 @@ def test_registration_rate_limit(client, monkeypatch):
                 "email": f"rate-limit-{index}@example.com",
                 "password": "password123",
                 "full_name": f"Rate Limit {index}",
+                "phone": "+639171234567",
             },
         )
         assert response.status_code == 201, response.text
@@ -2517,6 +2647,7 @@ def test_registration_rate_limit(client, monkeypatch):
             "email": "rate-limit-3@example.com",
             "password": "password123",
             "full_name": "Rate Limit 3",
+            "phone": "+639171234567",
         },
     )
     assert blocked.status_code == 429, blocked.text
@@ -2536,6 +2667,7 @@ def test_registration_slowapi_burst_limit(client, monkeypatch):
                     "email": f"burst-limit-{index}@example.com",
                     "password": "password123",
                     "full_name": f"Burst Limit {index}",
+                    "phone": "+639171234567",
                 },
             )
             assert response.status_code == 201, response.text
@@ -2545,6 +2677,7 @@ def test_registration_slowapi_burst_limit(client, monkeypatch):
                 "email": "burst-limit-3@example.com",
                 "password": "password123",
                 "full_name": "Burst Limit 3",
+                "phone": "+639171234567",
             },
         )
     finally:
@@ -2558,9 +2691,15 @@ def test_registration_slowapi_burst_limit(client, monkeypatch):
 def test_registration_validates_payload(client):
     invalid_payloads = (
         {
+            "email": "missing-phone@example.com",
+            "password": "password123",
+            "full_name": "Missing Phone",
+        },
+        {
             "email": "invalid-name@example.com",
             "password": "password123",
             "full_name": "<script>spam</script>",
+            "phone": "+639171234567",
         },
         {
             "email": "invalid-phone@example.com",
@@ -2569,14 +2708,28 @@ def test_registration_validates_payload(client):
             "phone": "call me",
         },
         {
+            "email": "wrong-country@example.com",
+            "password": "password123",
+            "full_name": "Wrong Country",
+            "phone": "+14155552671",
+        },
+        {
+            "email": "landline-phone@example.com",
+            "password": "password123",
+            "full_name": "Landline Phone",
+            "phone": "0288888888",
+        },
+        {
             "email": "weak-password@example.com",
             "password": "onlyletters",
             "full_name": "Weak Password",
+            "phone": "+639171234567",
         },
         {
             "email": "long-password@example.com",
             "password": "a1" * 40,
             "full_name": "Long Password",
+            "phone": "+639171234567",
         },
     )
     for payload in invalid_payloads:
@@ -2591,6 +2744,7 @@ def test_validation_errors_do_not_echo_submitted_values(client):
             "email": "validation-leak@example.com",
             "password": "Zz9!x",
             "full_name": "Validation Leak",
+            "phone": "+639171234567",
         },
     )
     assert response.status_code == 422
@@ -2612,7 +2766,8 @@ def test_registration_normalizes_valid_payload(client):
     with SessionLocal() as db:
         user = db.query(User).filter(User.email == "normalized@example.com").one()
         assert user.full_name == "Juan Dela Cruz"
-        assert user.phone == "+63 917 123 4567"
+        assert user.phone == "+639171234567"
+        assert user.phone_e164 == "+639171234567"
 
 
 def test_registration_cleans_up_stale_unverified_users(client):
@@ -2632,6 +2787,7 @@ def test_registration_cleans_up_stale_unverified_users(client):
             "email": "cleanup-trigger@example.com",
             "password": "password123",
             "full_name": "Cleanup Trigger",
+            "phone": "+639171234567",
         },
     )
     assert response.status_code == 201, response.text

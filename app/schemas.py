@@ -31,7 +31,11 @@ from app.models import (
     PaymentStatus,
     UserRole,
 )
-from app.utils import sanitize_post_body
+from app.utils import (
+    normalize_additional_phones,
+    normalize_ph_mobile_e164,
+    sanitize_post_body,
+)
 
 
 class StrictModel(BaseModel):
@@ -109,7 +113,7 @@ class UserRegister(StrictModel):
     email: EmailStr
     password: str = Field(min_length=8, max_length=128)
     full_name: str = Field(min_length=2, max_length=120)
-    phone: str | None = Field(default=None, max_length=30)
+    phone: str = Field(max_length=30)
     turnstile_token: str | None = Field(default=None, max_length=4096)
 
     @field_validator("email", mode="before")
@@ -153,19 +157,12 @@ class UserRegister(StrictModel):
             raise ValueError("Enter your full name")
         return normalized
 
-    @field_validator("phone", mode="before")
+    @field_validator("phone")
     @classmethod
-    def normalize_phone(cls, value: object) -> object:
-        if value is None or not isinstance(value, str):
-            return value
-        normalized = value.strip()
-        if not normalized:
-            return None
-        if not re.fullmatch(r"[+()0-9\s.-]+", normalized):
-            raise ValueError("Enter a valid phone number")
-        digits = re.sub(r"\D", "", normalized)
-        if not 7 <= len(digits) <= 15:
-            raise ValueError("Enter a valid phone number")
+    def normalize_phone(cls, value: str) -> str:
+        normalized = normalize_ph_mobile_e164(value)
+        if normalized is None:
+            raise ValueError("Mobile number is required")
         return normalized
 
     @field_validator("turnstile_token", mode="before")
@@ -180,7 +177,18 @@ class UserUpdate(StrictModel):
     full_name: str | None = Field(default=None, min_length=2, max_length=120)
     display_name: str | None = Field(default=None, max_length=120)
     phone: str | None = Field(default=None, max_length=30)
+    additional_phones: list[str] | None = Field(default=None, max_length=5)
     avatar_url: str | None = Field(default=None, max_length=500)
+
+    @field_validator("phone")
+    @classmethod
+    def normalize_phone(cls, value: str | None) -> str | None:
+        return normalize_ph_mobile_e164(value)
+
+    @field_validator("additional_phones")
+    @classmethod
+    def normalize_additional(cls, value: list[str] | None) -> list[str]:
+        return normalize_additional_phones(value)
 
     @field_validator("avatar_url")
     @classmethod
@@ -234,6 +242,7 @@ class UserOut(ORMModel):
     display_name: str | None = None
     phone: str | None
     phone_e164: str | None = None
+    additional_phones: list[str] = Field(default_factory=list)
     avatar_url: str | None
     primary_psgc_code: str | None = None
     address: str | None = None
@@ -291,6 +300,8 @@ class LoginResponse(StrictModel):
     token_type: str = "bearer"
     mfa_required: bool = False
     challenge_token: str | None = None
+    phone_required: bool = False
+    phone_token: str | None = None
 
 
 class TwoFactorCodeRequest(StrictModel):
@@ -1134,6 +1145,19 @@ class PortalSessionOut(StrictModel):
 
 class OAuthExchangeRequest(StrictModel):
     code: str = Field(min_length=10, max_length=2000)
+
+
+class OAuthPhoneCompleteRequest(StrictModel):
+    phone_token: str = Field(min_length=10, max_length=2000)
+    phone: str = Field(max_length=30)
+
+    @field_validator("phone")
+    @classmethod
+    def normalize_phone(cls, value: str) -> str:
+        normalized = normalize_ph_mobile_e164(value)
+        if normalized is None:
+            raise ValueError("Mobile number is required")
+        return normalized
 
 
 class OAuthProviders(StrictModel):

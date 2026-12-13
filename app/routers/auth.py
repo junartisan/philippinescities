@@ -22,11 +22,13 @@ from app.oauth import (
     OAuthFlowError,
     authorization_url,
     create_oauth_code,
+    create_oauth_phone_token,
     create_oauth_state,
     enabled_providers,
     fetch_oauth_profile,
     provider_configured,
     read_oauth_code,
+    read_oauth_phone_token,
     read_oauth_state,
     resolve_oauth_user,
     safe_next_path,
@@ -40,6 +42,7 @@ from app.schemas import (
     LoginResponse,
     MessageOut,
     OAuthExchangeRequest,
+    OAuthPhoneCompleteRequest,
     OAuthProviders,
     PasswordChangeRequest,
     ProfileConfirmationOut,
@@ -69,7 +72,7 @@ from app.security import (
     hash_password,
     verify_password,
 )
-from app.utils import normalize_phone_e164
+from app.utils import normalize_additional_phones, normalize_ph_mobile_e164
 from app.two_factor import (
     consume_recovery_code,
     decrypt_totp_secret,
@@ -112,7 +115,7 @@ def register(
         hashed_password=hash_password(payload.password),
         full_name=payload.full_name.strip(),
         phone=payload.phone,
-        phone_e164=normalize_phone_e164(payload.phone),
+        phone_e164=payload.phone,
     )
     db.add(user)
     db.commit()
@@ -504,6 +507,34 @@ def oauth_exchange(
         )
     if not user.is_active:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Inactive user account")
+    if not user.phone_e164:
+        return LoginResponse(
+            phone_required=True,
+            phone_token=create_oauth_phone_token(user.id),
+        )
+    return _login_response(user)
+
+
+@router.post("/oauth/complete-phone", response_model=LoginResponse)
+def oauth_complete_phone(
+    payload: OAuthPhoneCompleteRequest,
+    db: Session = Depends(get_db),
+):
+    user = db.get(User, read_oauth_phone_token(payload.phone_token))
+    if user is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or expired mobile number request",
+        )
+    if not user.is_active:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Inactive user account")
+    if user.phone_e164:
+        return _login_response(user)
+    user.phone = payload.phone
+    user.phone_e164 = payload.phone
+    db.add(user)
+    db.commit()
+    db.refresh(user)
     return _login_response(user)
 
 
@@ -525,10 +556,22 @@ def update_me(
         )
     if "full_name" in data:
         data["full_name"] = data["full_name"].strip()
+    if "phone" in data or "additional_phones" in data:
+        primary = data.get("phone", user.phone)
+        try:
+            data["additional_phones"] = normalize_additional_phones(
+                data.get("additional_phones", user.additional_phones or []),
+                primary,
+            )
+        except ValueError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail=str(exc),
+            ) from exc
     for field, value in data.items():
         setattr(user, field, value)
     if "phone" in data:
-        user.phone_e164 = normalize_phone_e164(data["phone"])
+        user.phone_e164 = normalize_ph_mobile_e164(data["phone"])
     db.add(user)
     db.commit()
     db.refresh(user)

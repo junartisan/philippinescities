@@ -14,6 +14,12 @@ def slugify(value: str) -> str:
     return value.strip("-") or "item"
 
 
+PH_MOBILE_ERROR = (
+    "Enter a valid 12-digit Philippine mobile number including country code "
+    "(e.g. +63 917 123 4567)"
+)
+
+
 def normalize_phone_e164(value: str | None) -> str | None:
     if value is None:
         return None
@@ -32,6 +38,52 @@ def normalize_phone_e164(value: str | None) -> str | None:
     if len(digits) == 10:
         return f"+63{digits}"
     return f"+{digits}"
+
+
+def normalize_ph_mobile_e164(value: str | None) -> str | None:
+    if value is None:
+        return None
+    stripped = value.strip()
+    if not stripped:
+        return None
+    if not re.fullmatch(r"[+()0-9\s.-]+", stripped):
+        raise ValueError(PH_MOBILE_ERROR)
+    digits = re.sub(r"\D", "", stripped)
+    if len(digits) == 12 and digits.startswith("63"):
+        local = digits[2:]
+    elif len(digits) == 11 and digits.startswith("0"):
+        local = digits[1:]
+    elif len(digits) == 10:
+        local = digits
+    else:
+        raise ValueError(PH_MOBILE_ERROR)
+    if not re.fullmatch(r"9\d{9}", local):
+        raise ValueError(PH_MOBILE_ERROR)
+    return f"+63{local}"
+
+
+def normalize_additional_phones(
+    values: list[str] | None,
+    primary: str | None = None,
+    max_numbers: int = 5,
+) -> list[str]:
+    if values is None:
+        return []
+    if len(values) > max_numbers:
+        raise ValueError(f"Add up to {max_numbers} additional mobile numbers")
+    normalized: list[str] = []
+    for value in values:
+        canonical = normalize_ph_mobile_e164(value)
+        if canonical is None:
+            continue
+        if canonical == primary:
+            raise ValueError(
+                "Additional mobile numbers must be different from your primary number"
+            )
+        if canonical in normalized:
+            raise ValueError("Duplicate additional mobile number")
+        normalized.append(canonical)
+    return normalized
 
 
 def unique_slug(

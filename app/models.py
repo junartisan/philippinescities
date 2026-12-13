@@ -16,9 +16,13 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
 )
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.types import JSON
 
 from app.database import Base
+
+JSON_TYPE = JSON().with_variant(JSONB(), "postgresql")
 
 
 def utcnow() -> datetime:
@@ -201,6 +205,7 @@ class User(TimestampMixin, Base):
     display_name: Mapped[str | None] = mapped_column(String(120))
     phone: Mapped[str | None] = mapped_column(String(30))
     phone_e164: Mapped[str | None] = mapped_column(String(30))
+    additional_phones: Mapped[list[str]] = mapped_column(JSON_TYPE, default=list)
     avatar_url: Mapped[str | None] = mapped_column(String(500))
     primary_psgc_code: Mapped[str | None] = mapped_column(
         ForeignKey("location_psgc.psgc_code", ondelete="SET NULL"), index=True

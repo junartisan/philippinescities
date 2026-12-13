@@ -196,6 +196,7 @@ export interface ServiceProfile {
   display_name: string | null;
   phone: string | null;
   phone_e164: string | null;
+  additional_phones: string[];
   primary_psgc_code: string | null;
   primary_city: string | null;
   province: string | null;

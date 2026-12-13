@@ -8,6 +8,7 @@ from typing import Any
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.schemas import normalize_google_maps_url
+from app.utils import normalize_additional_phones, normalize_ph_mobile_e164
 from app.service_models import (
     BookingStatus,
     FulfillmentMode,
@@ -199,6 +200,7 @@ class SeekerProfileOut(ServiceBaseModel):
     display_name: str | None
     phone: str | None
     phone_e164: str | None
+    additional_phones: list[str] = Field(default_factory=list)
     primary_psgc_code: str | None
     primary_city: str | None
     province: str | None
@@ -219,6 +221,7 @@ class UnifiedProfileUpdate(ServiceBaseModel):
     display_name: str | None = Field(default=None, max_length=120)
     phone: str | None = Field(default=None, max_length=30)
     phone_e164: str | None = Field(default=None, max_length=30)
+    additional_phones: list[str] | None = Field(default=None, max_length=5)
     primary_psgc_code: str | None = Field(default=None, max_length=20)
     address: str | None = Field(default=None, max_length=300)
     address_line2: str | None = Field(default=None, max_length=200)
@@ -234,17 +237,17 @@ class UnifiedProfileUpdate(ServiceBaseModel):
     @field_validator("phone")
     @classmethod
     def normalize_phone(cls, value: str | None) -> str | None:
-        if value is None:
-            return None
-        normalized = value.strip()
-        if not normalized:
-            return None
-        if not re.fullmatch(r"[+()0-9\s.-]+", normalized):
-            raise ValueError("Enter a valid phone number")
-        digits = re.sub(r"\D", "", normalized)
-        if not 7 <= len(digits) <= 15:
-            raise ValueError("Enter a valid phone number")
-        return normalized
+        return normalize_ph_mobile_e164(value)
+
+    @field_validator("phone_e164")
+    @classmethod
+    def normalize_phone_e164(cls, value: str | None) -> str | None:
+        return normalize_ph_mobile_e164(value)
+
+    @field_validator("additional_phones")
+    @classmethod
+    def normalize_additional(cls, value: list[str] | None) -> list[str]:
+        return normalize_additional_phones(value)
 
     @field_validator("postal_code")
     @classmethod

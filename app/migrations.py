@@ -7,6 +7,7 @@ def ensure_schema(engine: Engine) -> None:
     timestamp_type = (
         "TIMESTAMP WITH TIME ZONE" if engine.dialect.name == "postgresql" else "DATETIME"
     )
+    json_type = "JSONB" if engine.dialect.name == "postgresql" else "JSON"
     if "users" not in inspector.get_table_names():
         return
 
@@ -30,6 +31,14 @@ def ensure_schema(engine: Engine) -> None:
             connection.exec_driver_sql(
                 "ALTER TABLE users ADD COLUMN phone_e164 VARCHAR(30)"
             )
+        if "additional_phones" not in existing:
+            connection.exec_driver_sql(
+                f"ALTER TABLE users ADD COLUMN additional_phones {json_type}"
+            )
+        connection.exec_driver_sql(
+            "UPDATE users SET additional_phones = '[]' "
+            "WHERE additional_phones IS NULL"
+        )
         if "primary_psgc_code" not in existing:
             connection.exec_driver_sql(
                 "ALTER TABLE users ADD COLUMN primary_psgc_code VARCHAR(20)"

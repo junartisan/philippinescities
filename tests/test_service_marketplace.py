@@ -20,7 +20,12 @@ def _register(client, prefix: str) -> tuple[dict, dict[str, str]]:
     email = f"{prefix}-{uuid4().hex[:10]}@example.com"
     response = client.post(
         "/api/auth/register",
-        json={"email": email, "password": "password123", "full_name": f"{prefix} Tester"},
+        json={
+            "email": email,
+            "password": "password123",
+            "full_name": f"{prefix} Tester",
+            "phone": "+639171234567",
+        },
     )
     assert response.status_code == 201, response.text
     with SessionLocal() as db:
@@ -618,6 +623,7 @@ def test_profile_address_requires_confirmation_and_stays_private(client):
     quezon = client.get("/api/v1/locations/cities", params={"q": "Quezon"}).json()[0]
     payload = {
         "display_name": "Address Tester",
+        "additional_phones": ["09181234567"],
         "primary_psgc_code": quezon["psgc_code"],
         "address": "123 Rizal Street",
         "address_line2": "Unit 2B",
@@ -647,6 +653,7 @@ def test_profile_address_requires_confirmation_and_stays_private(client):
     assert profile_user["address"] == "123 Rizal Street"
     assert profile_user["address_line2"] == "Unit 2B"
     assert profile_user["postal_code"] == "1100"
+    assert profile_user["additional_phones"] == ["+639181234567"]
     assert profile_user["primary_city"] == quezon["name"]
     assert profile_user["province"] == quezon["province"]
 
@@ -668,6 +675,7 @@ def test_profile_address_requires_confirmation_and_stays_private(client):
         "postal_code",
         "google_maps_url",
         "landmark_note",
+        "additional_phones",
     ):
         if private_field == "landmark_note":
             assert public_profile[private_field] == payload["landmark_note"]
@@ -721,13 +729,28 @@ def test_account_update_requires_confirmation_and_syncs_phone(client):
     updated = client.patch(
         "/api/auth/me",
         headers=confirmed,
-        json={"display_name": "Updated Name", "phone": "09171234567"},
+        json={
+            "display_name": "Updated Name",
+            "phone": "09171234567",
+            "additional_phones": ["+63 918 123 4567", "09991234567"],
+        },
     )
     assert updated.status_code == 200, updated.text
     payload = updated.json()
     assert payload["display_name"] == "Updated Name"
-    assert payload["phone"] == "09171234567"
+    assert payload["phone"] == "+639171234567"
     assert payload["phone_e164"] == "+639171234567"
+    assert payload["additional_phones"] == [
+        "+639181234567",
+        "+639991234567",
+    ]
+
+    duplicate = client.patch(
+        "/api/auth/me",
+        headers=_confirm_profile(client, headers),
+        json={"additional_phones": ["+639171234567"]},
+    )
+    assert duplicate.status_code == 422, duplicate.text
 
     old_password_change = client.post(
         "/api/auth/change-password",

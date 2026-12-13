@@ -41,6 +41,7 @@ export interface User {
   display_name?: string | null;
   phone: string | null;
   phone_e164?: string | null;
+  additional_phones?: string[];
   avatar_url: string | null;
   primary_psgc_code?: string | null;
   address?: string | null;
