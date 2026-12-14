@@ -194,10 +194,19 @@ class SecurityHeadersMiddleware:
                     "Permissions-Policy",
                     "camera=(), microphone=(), geolocation=(), payment=()",
                 )
-                headers.setdefault(
-                    "Content-Security-Policy",
-                    "default-src 'none'; frame-ancestors 'none'; base-uri 'none'",
-                )
+                if path in {"/docs", "/docs/oauth2-redirect", "/redoc"}:
+                    headers.setdefault(
+                        "Content-Security-Policy",
+                        "default-src 'none'; script-src 'unsafe-inline' https://cdn.jsdelivr.net; "
+                        "style-src 'unsafe-inline' https://cdn.jsdelivr.net; "
+                        "img-src data: https://fastapi.tiangolo.com https://cdn.jsdelivr.net; "
+                        "connect-src 'self'; frame-ancestors 'none'; base-uri 'none'",
+                    )
+                else:
+                    headers.setdefault(
+                        "Content-Security-Policy",
+                        "default-src 'none'; frame-ancestors 'none'; base-uri 'none'",
+                    )
                 if self.hsts:
                     headers.setdefault(
                         "Strict-Transport-Security",
