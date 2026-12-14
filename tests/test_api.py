@@ -155,8 +155,33 @@ def test_category_hierarchy(client):
     by_slug = client.get("/api/categories/slug/hierarchy-test-child").json()
     assert by_slug["id"] == child_id
 
+    exported = client.get("/api/categories/export", headers=headers)
+    assert exported.status_code == 200, exported.text
+    assert "business-categories.csv" in exported.headers["content-disposition"]
+    exported_rows = list(csv.DictReader(io.StringIO(exported.text.lstrip("\ufeff"))))
+    exported_parent = next(row for row in exported_rows if row["id"] == str(parent_id))
+    exported_child = next(row for row in exported_rows if row["id"] == str(child_id))
+    assert exported_parent["slug"] == "hierarchy-test-parent"
+    assert exported_parent["child_count"] == "1"
+    assert exported_child["parent_id"] == str(parent_id)
+    assert client.get("/api/categories/export").status_code == 401
+
     assert client.delete(f"/api/categories/{child_id}", headers=headers).status_code == 204
     assert client.delete(f"/api/categories/{parent_id}", headers=headers).status_code == 204
+
+
+def test_city_csv_export(client):
+    headers = login(client, "admin@example.com", "adminpassword")
+    city = client.get("/api/cities").json()[0]
+
+    exported = client.get("/api/cities/export", headers=headers)
+    assert exported.status_code == 200, exported.text
+    assert "cities.csv" in exported.headers["content-disposition"]
+    exported_rows = list(csv.DictReader(io.StringIO(exported.text.lstrip("\ufeff"))))
+    exported_city = next(row for row in exported_rows if row["id"] == str(city["id"]))
+    assert exported_city["slug"] == city["slug"]
+    assert exported_city["name"] == city["name"]
+    assert client.get("/api/cities/export").status_code == 401
 
 
 def test_seed_directory_does_not_restore_deleted_defaults(client):
@@ -198,6 +223,14 @@ def test_admin_business_csv_import_export(client):
     exported_rows = list(csv.DictReader(io.StringIO(exported.text.lstrip("\ufeff"))))
     assert any(row["id"] == str(original["id"]) for row in exported_rows)
 
+    city_export = client.get(
+        f"/api/admin/businesses/export?city_id={city['id']}", headers=headers
+    )
+    assert city_export.status_code == 200, city_export.text
+    city_rows = list(csv.DictReader(io.StringIO(city_export.text.lstrip("\ufeff"))))
+    assert any(row["id"] == str(original["id"]) for row in city_rows)
+    assert all(row["city_id"] == str(city["id"]) for row in city_rows)
+
     csv_text = (
         "name,slug,category_slug,city_slug,phone,status\n"
         f"CSV Original Listing,{original['slug']},{category['slug']},{city['slug']},09171234567,approved\n"
@@ -217,6 +250,41 @@ def test_admin_business_csv_import_export(client):
     assert branch_data["phone"] == "09181234567"
     original_detail = client.get(f"/api/businesses/slug/{original['slug']}")
     assert original_detail.json()["phone"] == "09171234567"
+
+    per_city_csv = (
+        "name,category_slug,phone,status\n"
+        f"City Scoped Listing,{category['slug']},09190000000,approved\n"
+    )
+    imported_city = client.post(
+        f"/api/admin/businesses/import?city_id={city['id']}",
+        headers=headers,
+        files={"file": ("city.csv", per_city_csv, "text/csv")},
+    )
+    assert imported_city.status_code == 200, imported_city.text
+    assert imported_city.json() == {
+        "rows": 1,
+        "created": 1,
+        "updated": 0,
+        "errors": [],
+    }
+    city_listing = client.get("/api/businesses/slug/city-scoped-listing")
+    assert city_listing.status_code == 200, city_listing.text
+    assert city_listing.json()["city"]["id"] == city["id"]
+
+    other_city = next(item for item in client.get("/api/cities").json() if item["id"] != city["id"])
+    mismatch_csv = (
+        "name,category_slug,city_slug,phone,status\n"
+        f"Wrong City Listing,{category['slug']},{other_city['slug']},09190000001,approved\n"
+    )
+    mismatch = client.post(
+        f"/api/admin/businesses/import?city_id={city['id']}",
+        headers=headers,
+        files={"file": ("bad-city.csv", mismatch_csv, "text/csv")},
+    )
+    assert mismatch.status_code == 200, mismatch.text
+    assert mismatch.json()["created"] == 0
+    assert mismatch.json()["updated"] == 0
+    assert any("selected city" in err.lower() for err in mismatch.json()["errors"])
 
     invalid_text = (
         "name,slug,category_slug,city_slug\n"
@@ -242,7 +310,11 @@ def test_admin_business_csv_import_export(client):
     )
 
     with SessionLocal() as db:
-        for business_id in (original["id"], branch_data["id"]):
+        for business_id in (
+            original["id"],
+            branch_data["id"],
+            city_listing.json()["id"],
+        ):
             business = db.get(Business, business_id)
             if business is not None:
                 db.delete(business)

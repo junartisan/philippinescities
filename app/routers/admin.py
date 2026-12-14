@@ -270,8 +270,16 @@ def _resolve_csv_reference(db: Session, model, values: dict[str, str], prefix: s
     return None, None
 
 
-def _business_csv_content(db: Session) -> bytes:
-    rows = db.execute(business_query().order_by(Business.id)).unique().all()
+def _business_csv_content(db: Session, city_id: int | None = None) -> tuple[bytes, str]:
+    stmt = business_query().order_by(Business.id)
+    filename = "businesses.csv"
+    if city_id is not None:
+        city = db.get(City, city_id)
+        if city is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="City not found")
+        stmt = stmt.where(Business.city_id == city_id)
+        filename = f"businesses-{city.slug}.csv"
+    rows = db.execute(stmt).unique().all()
     parent_slugs = dict(db.execute(select(Business.id, Business.slug)).all())
     parent_names = dict(db.execute(select(Business.id, Business.name)).all())
     output = io.StringIO()
@@ -302,11 +310,14 @@ def _business_csv_content(db: Session) -> bytes:
                 "parent_id": business.parent_id or "",
                 "parent_slug": _csv_safe(parent_slugs.get(business.parent_id)),
                 "parent_name": _csv_safe(parent_names.get(business.parent_id)),
+                "hours": _csv_safe(business.hours),
+                "promo_headline": _csv_safe(business.promo_headline),
+                "promo_details": _csv_safe(business.promo_details),
                 "created_at": _csv_datetime(business.created_at),
                 "updated_at": _csv_datetime(business.updated_at),
             }
         )
-    return output.getvalue().encode("utf-8-sig")
+    return output.getvalue().encode("utf-8-sig"), filename
 
 
 def _load_manual_payment(db: Session, payment_id: int) -> ManualPayment:
@@ -554,14 +565,15 @@ def list_all_businesses(
 
 @router.get("/businesses/export")
 def export_businesses_csv(
+    city_id: int | None = Query(default=None, ge=1),
     _: User = Depends(get_current_admin),
     db: Session = Depends(get_db),
 ):
-    content = _business_csv_content(db)
+    content, filename = _business_csv_content(db, city_id=city_id)
     return Response(
         content=content,
         media_type="text/csv; charset=utf-8",
-        headers={"Content-Disposition": 'attachment; filename="businesses.csv"'},
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
 
 
@@ -582,6 +594,7 @@ def business_csv_template(_: User = Depends(get_current_admin)):
 @router.post("/businesses/import", response_model=BusinessCsvImportOut)
 async def import_businesses_csv(
     file: UploadFile = File(...),
+    city_id: int | None = Query(default=None, ge=1),
     admin: User = Depends(get_current_admin),
     db: Session = Depends(get_db),
 ):
@@ -611,6 +624,11 @@ async def import_businesses_csv(
             detail="CSV file must include a header row",
         )
     present = {name.strip().lower() for name in reader.fieldnames if name}
+    selected_city: City | None = None
+    if city_id is not None:
+        selected_city = db.get(City, city_id)
+        if selected_city is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="City not found")
     records: list[tuple[int, dict[str, str]]] = []
     for row_number, row in enumerate(reader, start=2):
         values = _normalize_csv_row(row)
@@ -662,11 +680,24 @@ async def import_businesses_csv(
         elif category_id is None and (business is None or category_headers & present):
             row_errors.append("Category is required")
 
-        city_id, error = _resolve_csv_reference(db, City, values, "city", "city")
+        row_city_id, error = _resolve_csv_reference(db, City, values, "city", "city")
         if error:
             row_errors.append(error)
-        elif city_id is None and (business is None or city_headers & present):
+        elif row_city_id is None and selected_city is None and (
+            business is None or city_headers & present
+        ):
             row_errors.append("City is required")
+        elif (
+            row_city_id is not None
+            and selected_city is not None
+            and row_city_id != selected_city.id
+        ):
+            row_errors.append(
+                f"City does not match selected city: {selected_city.name}"
+            )
+        city_id = row_city_id if row_city_id is not None else (
+            selected_city.id if selected_city is not None else None
+        )
 
         parent_id, error = _resolve_csv_reference(
             db, Business, values, "parent", "parent"
@@ -733,7 +764,7 @@ async def import_businesses_csv(
                     fields[field] = _csv_optional(values.get(field))
             if category_headers & present:
                 fields["category_id"] = category_id
-            if city_headers & present:
+            if (city_headers & present) or selected_city is not None:
                 fields["city_id"] = city_id
             if parent_headers & present:
                 fields["parent_id"] = parent_id

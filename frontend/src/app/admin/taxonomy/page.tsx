@@ -1,8 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { MapPin, Pencil, Plus, Shapes, Trash2, X } from "lucide-react";
-import { api, errorMessage } from "@/lib/api";
+import { Download, MapPin, Pencil, Plus, Shapes, Trash2, X } from "lucide-react";
+import { API_URL, api, errorMessage, getToken } from "@/lib/api";
 import { CategoryIcon } from "@/components/category-icon";
 import {
   Alert,
@@ -41,25 +41,90 @@ export default function AdminTaxonomyPage() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
-  const load = useCallback(async () => {
+  async function exportTaxonomyCsv(kind: "categories" | "cities") {
+    const isCategories = kind === "categories";
+    const busyKey = isCategories ? "export-categories" : "export-cities";
+    const path = isCategories
+      ? "/api/categories/export"
+      : "/api/cities/export";
+    const fallback = `Unable to export ${kind}.`;
+    const filename = isCategories ? "business-categories.csv" : "cities.csv";
+    setError("");
+    setNotice("");
+    setBusy(busyKey);
     try {
-      const [categoryList, cityList] = await Promise.all([
-        api<Category[]>("/api/categories"),
-        api<City[]>("/api/cities"),
-      ]);
-      setCategories(categoryList);
-      setCities(cityList);
-      setError("");
+      const headers: Record<string, string> = { Accept: "text/csv" };
+      const token = getToken();
+      if (token) headers.Authorization = `Bearer ${token}`;
+      const response = await fetch(`${API_URL}${path}`, {
+        headers,
+        cache: "no-store",
+      });
+      if (!response.ok) {
+        let detail = fallback;
+        try {
+          const data = (await response.json()) as { detail?: unknown };
+          if (typeof data.detail === "string") detail = data.detail;
+        } catch {
+          detail = fallback;
+        }
+        throw new Error(detail);
+      }
+      const url = URL.createObjectURL(await response.blob());
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      setNotice(isCategories ? "Category CSV exported." : "City CSV exported.");
     } catch (err) {
       setError(errorMessage(err));
     } finally {
-      setLoading(false);
+      setBusy("");
     }
+  }
+
+  const load = useCallback(async () => {
+    const [categoryList, cityList] = await Promise.all([
+      api<Category[]>("/api/categories"),
+      api<City[]>("/api/cities"),
+    ]);
+    setCategories(categoryList);
+    setCities(cityList);
   }, []);
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    let cancelled = false;
+    void (async () => {
+      try {
+        const [categoryList, cityList] = await Promise.all([
+          api<Category[]>("/api/categories"),
+          api<City[]>("/api/cities"),
+        ]);
+        if (cancelled) return;
+        setCategories(categoryList);
+        setCities(cityList);
+      } catch (err) {
+        if (!cancelled) setError(errorMessage(err));
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  async function refresh() {
+    try {
+      await load();
+      setError("");
+    } catch (err) {
+      setError(errorMessage(err));
+    }
+  }
 
   async function submitCategory(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -84,7 +149,7 @@ export default function AdminTaxonomyPage() {
       setNotice(editingCategory ? "Category updated." : "Category created.");
       setCategoryForm(emptyCategory);
       setEditingCategory(null);
-      await load();
+      await refresh();
     } catch (err) {
       setError(errorMessage(err));
     } finally {
@@ -110,7 +175,7 @@ export default function AdminTaxonomyPage() {
       setNotice(editingCity ? "City updated." : "City created.");
       setCityForm(emptyCity);
       setEditingCity(null);
-      await load();
+      await refresh();
     } catch (err) {
       setError(errorMessage(err));
     } finally {
@@ -129,7 +194,7 @@ export default function AdminTaxonomyPage() {
         setCategoryForm(emptyCategory);
       }
       setNotice("Category deleted.");
-      await load();
+      await refresh();
     } catch (err) {
       setError(errorMessage(err));
     } finally {
@@ -154,7 +219,7 @@ export default function AdminTaxonomyPage() {
         setCityForm(emptyCity);
       }
       setNotice("City deleted.");
-      await load();
+      await refresh();
     } catch (err) {
       setError(errorMessage(err));
     } finally {
@@ -208,18 +273,33 @@ export default function AdminTaxonomyPage() {
 
       <div className="grid gap-6 xl:grid-cols-3">
         <section className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
-          <div className="flex items-center gap-2">
-            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700">
-              <Shapes className="h-4 w-4" />
-            </span>
-            <div>
-              <h3 className="text-sm font-semibold text-slate-900">
-                Categories
-              </h3>
-              <p className="text-xs text-slate-500">
-                {categories.length} categories
-              </p>
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700">
+                <Shapes className="h-4 w-4" />
+              </span>
+              <div>
+                <h3 className="text-sm font-semibold text-slate-900">
+                  Categories
+                </h3>
+                <p className="text-xs text-slate-500">
+                  {categories.length} categories
+                </p>
+              </div>
             </div>
+            <button
+              type="button"
+              onClick={() => exportTaxonomyCsv("categories")}
+              disabled={busy !== ""}
+              className={buttonClass("secondary", "sm")}
+            >
+              {busy === "export-categories" ? (
+                <Spinner className="h-3.5 w-3.5" />
+              ) : (
+                <Download className="h-3.5 w-3.5" />
+              )}
+              Export CSV
+            </button>
           </div>
 
           <form onSubmit={submitCategory} className="mt-4 space-y-3">
@@ -373,14 +453,29 @@ export default function AdminTaxonomyPage() {
         </section>
 
         <section className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
-          <div className="flex items-center gap-2">
-            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-sky-50 text-sky-700">
-              <MapPin className="h-4 w-4" />
-            </span>
-            <div>
-              <h3 className="text-sm font-semibold text-slate-900">Cities</h3>
-              <p className="text-xs text-slate-500">{cities.length} cities</p>
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-sky-50 text-sky-700">
+                <MapPin className="h-4 w-4" />
+              </span>
+              <div>
+                <h3 className="text-sm font-semibold text-slate-900">Cities</h3>
+                <p className="text-xs text-slate-500">{cities.length} cities</p>
+              </div>
             </div>
+            <button
+              type="button"
+              onClick={() => exportTaxonomyCsv("cities")}
+              disabled={busy !== ""}
+              className={buttonClass("secondary", "sm")}
+            >
+              {busy === "export-cities" ? (
+                <Spinner className="h-3.5 w-3.5" />
+              ) : (
+                <Download className="h-3.5 w-3.5" />
+              )}
+              Export CSV
+            </button>
           </div>
 
           <form onSubmit={submitCity} className="mt-4 space-y-3">

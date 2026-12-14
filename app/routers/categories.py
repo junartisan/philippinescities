@@ -1,4 +1,6 @@
 from collections import Counter
+import csv
+import io
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy import func, select
@@ -80,6 +82,37 @@ def _single_out(db: Session, category: Category, categories: list[Category]) -> 
 @router.get("", response_model=list[CategoryOut])
 def list_categories(db: Session = Depends(get_db)):
     return _list_out(db, db.scalars(select(Category)).all())
+
+
+@router.get("/export")
+def export_categories_csv(
+    _: User = Depends(get_current_admin),
+    db: Session = Depends(get_db),
+):
+    categories = _list_out(db, db.scalars(select(Category)).all())
+    output = io.StringIO()
+    writer = csv.DictWriter(
+        output,
+        fieldnames=["id", "name", "slug", "parent_id", "description", "business_count", "child_count"],
+    )
+    writer.writeheader()
+    for category in categories:
+        writer.writerow(
+            {
+                "id": category.id,
+                "name": category.name,
+                "slug": category.slug,
+                "parent_id": category.parent_id or "",
+                "description": category.description or "",
+                "business_count": category.business_count,
+                "child_count": category.child_count,
+            }
+        )
+    return Response(
+        content=output.getvalue().encode("utf-8-sig"),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="business-categories.csv"'},
+    )
 
 
 @router.get("/slug/{slug}", response_model=CategoryOut)

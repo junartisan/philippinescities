@@ -1,3 +1,5 @@
+import csv
+import io
 import re
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
@@ -32,6 +34,34 @@ def list_cities(
 
 def _slug_key(value: str) -> str:
     return re.sub(r"[^a-z0-9]", "", value.lower())
+
+
+@router.get("/export")
+def export_cities_csv(
+    _: User = Depends(get_current_admin),
+    db: Session = Depends(get_db),
+):
+    cities = db.scalars(select(City).order_by(City.name)).all()
+    output = io.StringIO()
+    writer = csv.DictWriter(
+        output, fieldnames=["id", "name", "slug", "province", "region"]
+    )
+    writer.writeheader()
+    for city in cities:
+        writer.writerow(
+            {
+                "id": city.id,
+                "name": city.name,
+                "slug": city.slug,
+                "province": city.province or "",
+                "region": city.region or "",
+            }
+        )
+    return Response(
+        content=output.getvalue().encode("utf-8-sig"),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="cities.csv"'},
+    )
 
 
 @router.get("/slug/{slug}", response_model=CityOut)
