@@ -4,7 +4,8 @@ import type { Metadata } from "next";
 import { Badge, Avatar } from "@/components/ui";
 import { ProviderCard } from "@/components/marketplace/provider-card";
 import { StructuredData } from "@/components/structured-data";
-import { absoluteUrl, buildMetadata, fetchSeoData, SITE_NAME } from "@/lib/seo";
+import { absoluteUrl, buildMetadata, SITE_NAME } from "@/lib/seo";
+import { fetchSeoData } from "@/lib/server-data";
 import {
   profileName,
   verificationLabels,

@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { PageLoader } from "@/components/ui";
-import { buildMetadata, fetchSeoData } from "@/lib/seo";
+import { buildMetadata } from "@/lib/seo";
+import { fetchSeoData } from "@/lib/server-data";
 import type { BlogCategory, City, CityPostList } from "@/lib/types";
 import { BlogClient } from "./blog-client";
 

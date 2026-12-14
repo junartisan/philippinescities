@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { API_URL } from "@/lib/api";
 
 export const SITE_NAME = "Philippines Cities";
 export const SITE_URL = (
@@ -163,17 +162,4 @@ export function privateMetadata(title: string, path: string): Metadata {
     }),
     referrer: "no-referrer",
   };
-}
-
-export async function fetchSeoData<T>(path: string): Promise<T | null> {
-  try {
-    const response = await fetch(`${API_URL}${path}`, {
-      headers: { Accept: "application/json" },
-      next: { revalidate: 300 },
-    });
-    if (!response.ok) return null;
-    return (await response.json()) as T;
-  } catch {
-    return null;
-  }
 }

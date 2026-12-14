@@ -26,6 +26,10 @@ class Settings(BaseSettings):
     max_json_body_bytes: int = 2 * 1024 * 1024
     max_multipart_body_bytes: int = 8 * 1024 * 1024
     max_cover_image_bytes: int = 5 * 1024 * 1024
+    cache_enabled: bool = True
+    cache_ttl_seconds: int = 60
+    cache_max_entries: int = 512
+    cache_max_item_bytes: int = 2 * 1024 * 1024
     max_avatar_image_bytes: int = 5 * 1024 * 1024
     google_client_id: str | None = None
     google_client_secret: str | None = None

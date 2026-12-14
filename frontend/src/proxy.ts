@@ -40,6 +40,7 @@ export async function proxy(request: NextRequest) {
     url.searchParams.set("path", request.nextUrl.pathname);
     const response = await fetch(url, {
       headers: { accept: "application/json" },
+      next: { revalidate: 60 },
     });
     if (!response.ok) return NextResponse.next();
 

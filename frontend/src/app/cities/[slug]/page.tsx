@@ -1,5 +1,5 @@
 import { notFound, permanentRedirect } from "next/navigation";
-import { fetchSeoData } from "@/lib/seo";
+import { fetchSeoData } from "@/lib/server-data";
 import type { BusinessList, Category, City, CityPostList } from "@/lib/types";
 import CityClient from "./city-client";
 

@@ -3,12 +3,8 @@ import { notFound } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 import { DynamicMarker } from "@/components/dynamic-marker";
 import { StructuredData } from "@/components/structured-data";
-import {
-  absoluteUrl,
-  buildMetadata,
-  fetchSeoData,
-  SITE_NAME,
-} from "@/lib/seo";
+import { absoluteUrl, buildMetadata, SITE_NAME } from "@/lib/seo";
+import { fetchSeoData } from "@/lib/server-data";
 import type { City } from "@/lib/types";
 
 type Params = Promise<{ slug: string }>;

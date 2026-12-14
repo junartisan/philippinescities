@@ -1,3 +1,5 @@
+import { cachedRequest, invalidateApiCache } from "./cache";
+
 export const API_URL =
   process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:8000";
 
@@ -20,12 +22,14 @@ export function getToken(): string | null {
 
 export function setToken(token: string): void {
   window.localStorage.setItem(TOKEN_KEY, token);
+  invalidateApiCache();
 }
 
 export function clearToken(): void {
   if (typeof window !== "undefined") {
     window.localStorage.removeItem(TOKEN_KEY);
   }
+  invalidateApiCache();
 }
 
 type Method = "GET" | "POST" | "PATCH" | "DELETE";
@@ -37,6 +41,7 @@ export interface ApiOptions {
   formData?: FormData;
   headers?: Record<string, string>;
   auth?: boolean;
+  cache?: "default" | "no-store";
 }
 
 function extractError(data: unknown): string {
@@ -95,37 +100,48 @@ export async function api<T>(
     payload = JSON.stringify(options.body);
   }
 
-  let response: Response;
-  try {
-    response = await fetch(`${API_URL}${path}`, {
-      method,
-      headers,
-      body: payload,
-      cache: "no-store",
-    });
-  } catch {
-    throw new ApiError(
-      0,
-      `Cannot reach the API at ${API_URL}. Make sure the backend is running.`,
-    );
-  }
-
-  if (response.status === 401 && token) {
-    clearToken();
-    if (typeof window !== "undefined") {
-      window.dispatchEvent(new Event("philippines-cities:unauthorized"));
+  const request = async (): Promise<T> => {
+    let response: Response;
+    try {
+      response = await fetch(`${API_URL}${path}`, {
+        method,
+        headers,
+        body: payload,
+        cache: "no-store",
+      });
+    } catch {
+      throw new ApiError(
+        0,
+        `Cannot reach the API at ${API_URL}. Make sure the backend is running.`,
+      );
     }
-  }
 
-  if (response.status === 204) {
-    return undefined as T;
-  }
+    if (response.status === 401 && token) {
+      clearToken();
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new Event("philippines-cities:unauthorized"));
+      }
+    }
 
-  const data: unknown = await response.json().catch(() => null);
-  if (!response.ok) {
-    throw new ApiError(response.status, extractError(data));
+    if (method !== "GET") {
+      invalidateApiCache();
+    }
+
+    if (response.status === 204) {
+      return undefined as T;
+    }
+
+    const data: unknown = await response.json().catch(() => null);
+    if (!response.ok) {
+      throw new ApiError(response.status, extractError(data));
+    }
+    return data as T;
+  };
+
+  if (method !== "GET" || options.cache === "no-store") {
+    return request();
   }
-  return data as T;
+  return cachedRequest(`${token ? "auth" : "anon"}:${path}`, request);
 }
 
 export function errorMessage(error: unknown): string {

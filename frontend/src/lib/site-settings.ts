@@ -1,4 +1,4 @@
-import { cacheLife } from "next/cache";
+import { cacheLife, cacheTag } from "next/cache";
 import { API_URL } from "@/lib/api";
 import type { SiteSettings } from "@/lib/types";
 
@@ -13,6 +13,7 @@ const empty: SiteSettings = {
 export async function getPublicSiteSettings(): Promise<SiteSettings> {
   "use cache";
   cacheLife({ stale: 300, revalidate: 300, expire: 3600 });
+  cacheTag("site-settings");
 
   try {
     const response = await fetch(`${API_URL}/api/settings/public`, {

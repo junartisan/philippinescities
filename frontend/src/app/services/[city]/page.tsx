@@ -4,7 +4,8 @@ import type { Metadata } from "next";
 import { ArrowRight, Sparkles, Wrench } from "lucide-react";
 import { ProviderCard } from "@/components/marketplace/provider-card";
 import { StructuredData } from "@/components/structured-data";
-import { absoluteUrl, buildMetadata, fetchSeoData, SITE_NAME } from "@/lib/seo";
+import { absoluteUrl, buildMetadata, SITE_NAME } from "@/lib/seo";
+import { fetchSeoData } from "@/lib/server-data";
 import { serviceDirectoryPillars } from "@/lib/service-directory";
 import type { ServiceCard, ServiceCategory } from "@/lib/marketplace";
 

@@ -1,12 +1,8 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { PageLoader } from "@/components/ui";
-import {
-  buildMetadata,
-  businessDirectoryTitle,
-  fetchSeoData,
-  SITE_NAME,
-} from "@/lib/seo";
+import { buildMetadata, businessDirectoryTitle, SITE_NAME } from "@/lib/seo";
+import { fetchSeoData } from "@/lib/server-data";
 import type { BusinessList, Category, City } from "@/lib/types";
 import { DirectoryClient } from "./directory-client";
 

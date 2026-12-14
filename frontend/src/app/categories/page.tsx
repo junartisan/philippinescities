@@ -1,5 +1,6 @@
 import { StructuredData } from "@/components/structured-data";
-import { absoluteUrl, fetchSeoData } from "@/lib/seo";
+import { absoluteUrl } from "@/lib/seo";
+import { fetchSeoData } from "@/lib/server-data";
 import type { Category } from "@/lib/types";
 import CategoriesClient from "./categories-client";
 

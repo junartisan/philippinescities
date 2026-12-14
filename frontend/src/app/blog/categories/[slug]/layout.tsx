@@ -3,7 +3,8 @@ import { notFound } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 import { DynamicMarker } from "@/components/dynamic-marker";
 import { StructuredData } from "@/components/structured-data";
-import { absoluteUrl, buildMetadata, fetchSeoData } from "@/lib/seo";
+import { absoluteUrl, buildMetadata } from "@/lib/seo";
+import { fetchSeoData } from "@/lib/server-data";
 import type { BlogCategory } from "@/lib/types";
 
 type Params = Promise<{ slug: string }>;

@@ -10,6 +10,7 @@ from fastapi.staticfiles import StaticFiles
 from slowapi.errors import RateLimitExceeded
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
+from app.cache import ResponseCacheMiddleware
 from app.config import settings
 from app.database import Base, SessionLocal, engine
 from app.middleware import (
@@ -138,6 +139,21 @@ app.add_middleware(
     RequestGuardMiddleware,
     json_limit=settings.max_json_body_bytes,
     multipart_limit=settings.max_multipart_body_bytes,
+)
+app.add_middleware(
+    ResponseCacheMiddleware,
+    enabled=settings.cache_enabled,
+    api_prefix=settings.api_prefix,
+    ttl_seconds=settings.cache_ttl_seconds,
+    max_entries=settings.cache_max_entries,
+    max_item_bytes=settings.cache_max_item_bytes,
+    excluded_prefixes=(
+        "/auth",
+        "/admin",
+        "/billing",
+        "/uploads",
+        "/invitations",
+    ),
 )
 app.add_middleware(
     TrustedHostMiddleware,

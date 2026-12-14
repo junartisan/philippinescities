@@ -1,5 +1,6 @@
 import { StructuredData } from "@/components/structured-data";
-import { absoluteUrl, fetchSeoData } from "@/lib/seo";
+import { absoluteUrl } from "@/lib/seo";
+import { fetchSeoData } from "@/lib/server-data";
 import type { City } from "@/lib/types";
 import CitiesClient from "./cities-client";
 

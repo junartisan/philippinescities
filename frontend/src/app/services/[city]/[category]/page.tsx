@@ -2,12 +2,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { StructuredData } from "@/components/structured-data";
-import {
-  absoluteUrl,
-  buildMetadata,
-  fetchSeoData,
-  SITE_NAME,
-} from "@/lib/seo";
+import { absoluteUrl, buildMetadata, SITE_NAME } from "@/lib/seo";
+import { fetchSeoData } from "@/lib/server-data";
 import type {
   MarketplaceLocation,
   ServiceCategory,

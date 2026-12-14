@@ -5,7 +5,8 @@ import { DynamicMarker } from "@/components/dynamic-marker";
 import { StructuredData } from "@/components/structured-data";
 import { businessGoogleMapsUrl } from "@/lib/maps";
 import { primaryBusinessPhoto } from "@/lib/photos";
-import { absoluteUrl, buildMetadata, excerpt, fetchSeoData } from "@/lib/seo";
+import { absoluteUrl, buildMetadata, excerpt } from "@/lib/seo";
+import { fetchSeoData } from "@/lib/server-data";
 import type { Business } from "@/lib/types";
 
 type Params = Promise<{ slug: string }>;

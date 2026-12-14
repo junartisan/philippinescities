@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { fetchSeoData } from "@/lib/seo";
+import { fetchSeoData } from "@/lib/server-data";
 import type { BlogCategory, CityPost } from "@/lib/types";
 import BlogPostClient from "./blog-post-client";
 
