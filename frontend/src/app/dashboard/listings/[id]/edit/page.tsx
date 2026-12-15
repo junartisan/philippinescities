@@ -2,12 +2,11 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { ArrowLeft, Store } from "lucide-react";
 import { api, errorMessage } from "@/lib/api";
 import { BusinessForm } from "@/components/business-form";
 import {
-  Alert,
   buttonClass,
   EmptyState,
   PageLoader,
@@ -24,16 +23,15 @@ export default function EditListingPage() {
   useEffect(() => {
     if (!id) return;
     let active = true;
-    setLoading(true);
-    api<Business>(`/api/businesses/${id}`)
+    void api<Business>(`/api/businesses/${id}`)
       .then((data) => {
-        if (active) {
-          setBusiness(data);
-          setError("");
-        }
+        if (!active) return;
+        setBusiness(data);
+        setError("");
       })
       .catch((err) => {
-        if (active) setError(errorMessage(err));
+        if (!active) return;
+        setError(errorMessage(err));
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -79,16 +77,13 @@ export default function EditListingPage() {
           Edit {business.name}
         </h2>
         <p className="mt-1 text-sm text-slate-500">
-          Update your listing details. Changes are saved immediately.
+          Keep details accurate. Saved changes stay on this page so you can
+          continue improving the listing.
         </p>
       </div>
-      {business.status !== "approved" ? (
-        <Alert tone="info">
-          This listing is currently {business.status}. Owners can keep editing it
-          while it is being reviewed.
-        </Alert>
-      ) : null}
-      <BusinessForm business={business} />
+      <Suspense fallback={<PageLoader label="Loading form…" />}>
+        <BusinessForm business={business} />
+      </Suspense>
     </div>
   );
 }

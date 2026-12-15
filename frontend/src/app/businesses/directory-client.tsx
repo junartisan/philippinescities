@@ -123,6 +123,17 @@ export function DirectoryClient({
     };
   }, [filters]);
 
+  function buildDirectoryHref(next: Partial<Filters>) {
+    const merged = { ...filters, ...next };
+    const params = new URLSearchParams();
+    if (merged.search) params.set("search", merged.search);
+    if (merged.categoryId) params.set("category_id", merged.categoryId);
+    if (merged.cityId) params.set("city_id", merged.cityId);
+    params.set("page", String(merged.page));
+    const query = params.toString();
+    return query ? `/businesses?${query}` : "/businesses";
+  }
+
   function handleSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setFilters((previous) => ({
@@ -189,6 +200,15 @@ export function DirectoryClient({
     document.title = seoTitle;
   }, [cities.length, filters.categoryId, filters.cityId, seoTitle]);
 
+  const addBusinessHref = `/dashboard/listings/new${
+    filters.categoryId || filters.cityId
+      ? `?${new URLSearchParams({
+          ...(filters.categoryId ? { category_id: filters.categoryId } : {}),
+          ...(filters.cityId ? { city_id: filters.cityId } : {}),
+        }).toString()}`
+      : ""
+  }`;
+
   return (
     <div>
       <section className="border-b border-stone-200 bg-white">
@@ -250,14 +270,21 @@ export function DirectoryClient({
               ) : null}
             </ol>
           </nav>
-          <h1 className="mt-4 text-3xl font-semibold tracking-tight text-slate-900 sm:text-4xl">
-            {directoryTitle}
-          </h1>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">
-            {data && !loading
-              ? `${data.total} approved listing${data.total === 1 ? "" : "s"} ${selectedCity ? `in ${selectedCity.name}` : "across Philippine cities"}.`
-              : "Find approved businesses by name, category, or city."}
-          </p>
+          <div className="mt-4 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+            <div>
+              <h1 className="text-3xl font-semibold tracking-tight text-slate-900 sm:text-4xl">
+                {directoryTitle}
+              </h1>
+              <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">
+                {data && !loading
+                  ? `${data.total} approved listing${data.total === 1 ? "" : "s"} ${selectedCity ? `in ${selectedCity.name}` : "across Philippine cities"}.`
+                  : "Find approved businesses by name, category, or city."}
+              </p>
+            </div>
+            <Link href={addBusinessHref} className={buttonClass("primary", "sm", "shrink-0")}>
+              Add your business
+            </Link>
+          </div>
         </div>
       </section>
 
@@ -437,7 +464,8 @@ export function DirectoryClient({
           <Pagination
             page={filters.page}
             pages={data?.pages ?? 1}
-            onChange={(page) => {
+            hrefForPage={(page) => buildDirectoryHref({ page })}
+            onPageChange={(page) => {
               setFilters((previous) => ({ ...previous, page }));
               window.scrollTo({ top: 0, behavior: "smooth" });
             }}

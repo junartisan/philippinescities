@@ -344,35 +344,75 @@ export function Pagination({
   page,
   pages,
   onChange,
+  onPageChange,
+  hrefForPage,
 }: {
   page: number;
   pages: number;
-  onChange: (page: number) => void;
+  onChange?: (page: number) => void;
+  onPageChange?: (page: number) => void;
+  hrefForPage?: (page: number) => string;
 }) {
   if (pages <= 1) return null;
+  const handle = onPageChange ?? onChange;
+  const prev = Math.max(1, page - 1);
+  const next = Math.min(pages, page + 1);
+  const controlClass = buttonClass("secondary", "sm");
   return (
     <div className="flex items-center justify-between gap-4 border-t border-stone-200 pt-6">
-      <button
-        type="button"
-        className={buttonClass("secondary", "sm")}
-        onClick={() => onChange(page - 1)}
-        disabled={page <= 1}
-      >
-        <ChevronLeft className="h-4 w-4" />
-        Previous
-      </button>
+      {hrefForPage ? (
+        <a
+          href={hrefForPage(prev)}
+          className={cn(controlClass, page <= 1 && "pointer-events-none opacity-60")}
+          aria-disabled={page <= 1}
+          onClick={(event) => {
+            if (!handle) return;
+            event.preventDefault();
+            if (page > 1) handle(prev);
+          }}
+        >
+          <ChevronLeft className="h-4 w-4" />
+          Previous
+        </a>
+      ) : (
+        <button
+          type="button"
+          className={controlClass}
+          onClick={() => handle?.(prev)}
+          disabled={page <= 1}
+        >
+          <ChevronLeft className="h-4 w-4" />
+          Previous
+        </button>
+      )}
       <p className="text-sm text-slate-500">
         Page {page} of {pages}
       </p>
-      <button
-        type="button"
-        className={buttonClass("secondary", "sm")}
-        onClick={() => onChange(page + 1)}
-        disabled={page >= pages}
-      >
-        Next
-        <ChevronRight className="h-4 w-4" />
-      </button>
+      {hrefForPage ? (
+        <a
+          href={hrefForPage(next)}
+          className={cn(controlClass, page >= pages && "pointer-events-none opacity-60")}
+          aria-disabled={page >= pages}
+          onClick={(event) => {
+            if (!handle) return;
+            event.preventDefault();
+            if (page < pages) handle(next);
+          }}
+        >
+          Next
+          <ChevronRight className="h-4 w-4" />
+        </a>
+      ) : (
+        <button
+          type="button"
+          className={controlClass}
+          onClick={() => handle?.(next)}
+          disabled={page >= pages}
+        >
+          Next
+          <ChevronRight className="h-4 w-4" />
+        </button>
+      )}
     </div>
   );
 }

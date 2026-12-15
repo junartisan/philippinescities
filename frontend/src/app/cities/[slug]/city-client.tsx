@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { ChevronRight, MapPin, Newspaper, Search, Store } from "lucide-react";
+import { ChevronRight, MapPin, Newspaper, Plus, Search, Store } from "lucide-react";
 import { api, errorMessage } from "@/lib/api";
 import { AdSlot } from "@/components/adsense";
 import { BusinessCard } from "@/components/business-card";
@@ -137,6 +137,9 @@ export default function CityDetailPage({
     router.push(`/businesses?${params.toString()}`);
   }
 
+  const businessesHref = `/businesses?city_id=${cityId}`;
+  const newsHref = `/blog?city_id=${cityId}`;
+
   return (
     <div>
       <section className="border-b border-stone-200 bg-white">
@@ -166,18 +169,27 @@ export default function CityDetailPage({
               </li>
             </ol>
           </nav>
-          <div className="mt-6">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-700">
-              <MapPin className="h-3.5 w-3.5" />
-              {city.region ?? "Philippines"}
-            </span>
-            <h1 className="mt-4 text-3xl font-semibold tracking-tight text-slate-900 sm:text-4xl">
-              {cityLabel}
-            </h1>
-            <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">
-              Discover approved businesses, city guides, travel ideas, and
-              community stories from {city.name}.
-            </p>
+          <div className="mt-6 flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
+            <div>
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-700">
+                <MapPin className="h-3.5 w-3.5" />
+                {city.region ?? "Philippines"}
+              </span>
+              <h1 className="mt-4 text-3xl font-semibold tracking-tight text-slate-900 sm:text-4xl">
+                {cityLabel}
+              </h1>
+              <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">
+                Discover approved businesses, city guides, travel ideas, and
+                community stories from {city.name}.
+              </p>
+            </div>
+            <Link
+              href={`/dashboard/listings/new?city_id=${city.id}`}
+              className={buttonClass("primary", "sm", "shrink-0")}
+            >
+              <Plus className="h-4 w-4" />
+              Add your business
+            </Link>
           </div>
           <form
             onSubmit={handleSearch}
@@ -242,6 +254,10 @@ export default function CityDetailPage({
               <Newspaper className="h-4 w-4" />
               News &amp; events
             </a>
+            <Link href={businessesHref} className={buttonClass("secondary", "sm")}>
+              <Store className="h-4 w-4" />
+              All listings
+            </Link>
           </div>
         </div>
       </section>
@@ -258,12 +274,72 @@ export default function CityDetailPage({
             </p>
           </div>
           <Link
-            href={`/businesses?city_id=${city.id}`}
+            href={businessesHref}
             className="text-sm font-medium text-emerald-700 hover:text-emerald-800"
           >
             View all listings
           </Link>
         </div>
+
+        {categories.length > 0 ? (
+          <div className="mt-6 rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 className="text-sm font-semibold text-slate-900">Browse by category</h3>
+                <p className="mt-1 text-xs text-slate-500">
+                  Find {city.name} businesses by service or industry.
+                </p>
+              </div>
+              <Link href="/categories" className="text-xs font-medium text-emerald-700 hover:text-emerald-800">
+                All categories
+              </Link>
+            </div>
+            <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {categories
+                .filter((category) => category.parent_id === null)
+                .map((parent) => {
+                  const children = categories.filter(
+                    (category) => category.parent_id === parent.id,
+                  );
+                  return (
+                    <div key={parent.id} className="rounded-xl border border-stone-100 bg-stone-50/60 p-4">
+                      <Link
+                        href={`/businesses?city_id=${city.id}&category_id=${parent.id}`}
+                        className="text-sm font-semibold text-slate-900 hover:text-emerald-700"
+                      >
+                        {parent.name}
+                      </Link>
+                      {children.length > 0 ? (
+                        <div className="mt-2 flex flex-wrap gap-1.5">
+                          {children.slice(0, 6).map((child) => (
+                            <Link
+                              key={child.id}
+                              href={`/businesses?city_id=${city.id}&category_id=${child.id}`}
+                              className="inline-flex items-center rounded-full border border-stone-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-600 transition hover:border-emerald-200 hover:text-emerald-700"
+                            >
+                              {child.name}
+                            </Link>
+                          ))}
+                          {children.length > 6 ? (
+                            <Link
+                              href={`/businesses?city_id=${city.id}&category_id=${parent.id}`}
+                              className="inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium text-emerald-700 hover:text-emerald-800"
+                            >
+                              +{children.length - 6} more
+                            </Link>
+                          ) : null}
+                        </div>
+                      ) : (
+                        <p className="mt-2 text-xs text-slate-500">
+                          Browse listings in this category.
+                        </p>
+                      )}
+                    </div>
+                  );
+                })}
+            </div>
+          </div>
+        ) : null}
 
         {businesses.length === 0 ? (
           <div className="mt-6">
@@ -271,6 +347,15 @@ export default function CityDetailPage({
               icon={<Store className="h-5 w-5" />}
               title="No listings yet"
               description="There are no approved businesses in this city yet."
+              action={
+                <Link
+                  href={`/dashboard/listings/new?city_id=${city.id}`}
+                  className={buttonClass("primary", "sm")}
+                >
+                  <Plus className="h-4 w-4" />
+                  Add your business
+                </Link>
+              }
             />
           </div>
         ) : (
@@ -297,7 +382,7 @@ export default function CityDetailPage({
             </p>
           </div>
           <Link
-            href={`/blog?city_id=${city.id}`}
+            href={newsHref}
             className="text-sm font-medium text-emerald-700 hover:text-emerald-800"
           >
             View all stories

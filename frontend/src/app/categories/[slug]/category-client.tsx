@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { Fragment, useEffect, useRef, useState } from "react";
-import { ArrowRight, ChevronRight, MapPin, Shapes } from "lucide-react";
+import { ArrowRight, ChevronRight, MapPin, Plus, Shapes } from "lucide-react";
 import { api, errorMessage } from "@/lib/api";
 import { AdSlot } from "@/components/adsense";
 import { BusinessCard } from "@/components/business-card";
@@ -166,21 +166,30 @@ export default function CategoryDetailPage({
               </li>
             </ol>
           </nav>
-          <div className="mt-6 flex items-start gap-4">
-            <span
-              className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl ${accent.tile}`}
-            >
-              <CategoryIcon slug={category.slug} className="h-7 w-7" />
-            </span>
-            <div>
-              <h1 className="text-3xl font-semibold tracking-tight text-slate-900 sm:text-4xl">
-                {category.name}
-              </h1>
-              <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">
-                {category.description ??
-                  `Browse approved ${category.name.toLowerCase()} listings across the Philippines.`}
-              </p>
+          <div className="mt-6 flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
+            <div className="flex items-start gap-4">
+              <span
+                className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl ${accent.tile}`}
+              >
+                <CategoryIcon slug={category.slug} className="h-7 w-7" />
+              </span>
+              <div>
+                <h1 className="text-3xl font-semibold tracking-tight text-slate-900 sm:text-4xl">
+                  {category.name}
+                </h1>
+                <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">
+                  {category.description ??
+                    `Browse approved ${category.name.toLowerCase()} listings across the Philippines.`}
+                </p>
+              </div>
             </div>
+            <Link
+              href={`/dashboard/listings/new?category_id=${category.id}`}
+              className={buttonClass("primary", "sm", "shrink-0")}
+            >
+              <Plus className="h-4 w-4" />
+              Add your business
+            </Link>
           </div>
         </div>
       </section>
@@ -216,13 +225,22 @@ export default function CategoryDetailPage({
               shown
             </p>
           </div>
-          <Link
-            href={`/businesses?category_id=${category.id}`}
-            className="inline-flex items-center gap-1.5 text-sm font-medium text-emerald-700 hover:text-emerald-800"
-          >
-            <MapPin className="h-4 w-4" />
-            Narrow by city
-          </Link>
+          <div className="flex flex-wrap items-center gap-4">
+            <Link
+              href={`/businesses?category_id=${category.id}`}
+              className="inline-flex items-center gap-1.5 text-sm font-medium text-emerald-700 hover:text-emerald-800"
+            >
+              <MapPin className="h-4 w-4" />
+              Narrow by city
+            </Link>
+            <Link
+              href={`/dashboard/listings/new?category_id=${category.id}`}
+              className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-emerald-700"
+            >
+              <Plus className="h-4 w-4" />
+              Add your business
+            </Link>
+          </div>
         </div>
 
         {businesses.length === 0 ? (
@@ -231,6 +249,15 @@ export default function CategoryDetailPage({
               icon={<MapPin className="h-5 w-5" />}
               title="No listings yet"
               description="There are no approved businesses in this category yet."
+              action={
+                <Link
+                  href={`/dashboard/listings/new?category_id=${category.id}`}
+                  className={buttonClass("primary", "sm")}
+                >
+                  <Plus className="h-4 w-4" />
+                  Add your business
+                </Link>
+              }
             />
           </div>
         ) : (

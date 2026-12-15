@@ -1,4 +1,4 @@
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { fetchSeoData } from "@/lib/server-data";
 import type { BusinessList, Category } from "@/lib/types";
 import CategoryClient from "./category-client";
@@ -14,6 +14,7 @@ export default async function CategoryDetailPage({ params }: Props) {
   );
 
   if (!category) notFound();
+  if (category.slug !== slug) permanentRedirect(`/categories/${category.slug}`);
 
   const [businessList, categories] = await Promise.all([
     fetchSeoData<BusinessList>(

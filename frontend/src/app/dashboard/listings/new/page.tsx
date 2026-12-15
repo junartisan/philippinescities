@@ -1,8 +1,10 @@
 "use client";
 
 import Link from "next/link";
+import { Suspense } from "react";
 import { ArrowLeft } from "lucide-react";
 import { BusinessForm } from "@/components/business-form";
+import { PageLoader } from "@/components/ui";
 
 export default function NewListingPage() {
   return (
@@ -19,11 +21,13 @@ export default function NewListingPage() {
           Add a business
         </h2>
         <p className="mt-1 text-sm text-slate-500">
-          Submit the details below. Your listing starts as pending until an admin
-          approves it.
+          Complete the essentials first. You can add photos, team access, and
+          promotions after submitting.
         </p>
       </div>
-      <BusinessForm />
+      <Suspense fallback={<PageLoader label="Loading form…" />}>
+        <BusinessForm />
+      </Suspense>
     </div>
   );
 }

@@ -35,10 +35,10 @@ async function loadCategory(slug: string): Promise<Category | null> {
 export async function generateMetadata({ params }: MetadataProps): Promise<Metadata> {
   const slug = await resolveSlug(params);
   const category = await loadCategory(slug);
-  const path = seoPath(slug);
 
   if (!category) notFound();
 
+  const path = seoPath(category.slug);
   const description =
     category.description ??
     `Browse approved ${category.name.toLowerCase()} businesses across the Philippines. Find contact details, addresses, and local listings.`;
@@ -62,7 +62,7 @@ async function CategoryStructuredData({ params }: MetadataProps) {
   const category = await loadCategory(slug);
   if (!category) return null;
 
-  const path = seoPath(slug);
+  const path = seoPath(category.slug);
   const schema = {
     "@context": "https://schema.org",
     "@type": "CollectionPage",

@@ -2,9 +2,10 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { MapPin, Search } from "lucide-react";
+import { MapPin, Plus, Search } from "lucide-react";
 import {
   Alert,
+  buttonClass,
   EmptyState,
   inputClass,
   PageLoader,
@@ -45,13 +46,24 @@ export default function CitiesPage({ initialCities }: CitiesClientProps) {
     <div>
       <section className="border-b border-stone-200 bg-white">
         <div className="mx-auto max-w-6xl px-4 py-12">
-          <h1 className="text-3xl font-semibold tracking-tight text-slate-900 sm:text-4xl">
-            Cities
-          </h1>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">
-            Browse businesses by the city they call home. Listings are grouped by
-            region so you can plan around where you are.
-          </p>
+          <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <h1 className="text-3xl font-semibold tracking-tight text-slate-900 sm:text-4xl">
+                Cities
+              </h1>
+              <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">
+                Browse businesses by the city they call home. Listings are grouped by
+                region so you can plan around where you are.
+              </p>
+            </div>
+            <Link
+              href="/dashboard/listings/new"
+              className={buttonClass("primary", "sm", "shrink-0")}
+            >
+              <Plus className="h-4 w-4" />
+              Add your business
+            </Link>
+          </div>
           <div className="relative mt-6 max-w-md">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input
@@ -122,12 +134,20 @@ export default function CitiesPage({ initialCities }: CitiesClientProps) {
                           </span>
                         ) : null}
                       </Link>
-                      <Link
-                        href={`/cities/${city.slug}#news`}
-                        className="block px-4 pb-2.5 pt-1 text-xs font-medium text-emerald-700 hover:text-emerald-800"
-                      >
-                        News &amp; events
-                      </Link>
+                      <div className="flex items-center justify-between gap-3 px-4 pb-2.5 pt-1">
+                        <Link
+                          href={`/cities/${city.slug}#news`}
+                          className="text-xs font-medium text-emerald-700 hover:text-emerald-800"
+                        >
+                          News &amp; events
+                        </Link>
+                        <Link
+                          href={`/dashboard/listings/new?city_id=${city.id}`}
+                          className="text-xs font-medium text-slate-500 hover:text-emerald-700"
+                        >
+                          Add business
+                        </Link>
+                      </div>
                     </div>
                   ))}
                 </div>

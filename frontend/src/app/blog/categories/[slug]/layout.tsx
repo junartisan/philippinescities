@@ -35,10 +35,10 @@ async function loadBlogCategory(slug: string): Promise<BlogCategory | null> {
 export async function generateMetadata({ params }: MetadataProps): Promise<Metadata> {
   const slug = await resolveSlug(params);
   const category = await loadBlogCategory(slug);
-  const path = seoPath(slug);
 
   if (!category) notFound();
 
+  const path = seoPath(category.slug);
   const description =
     category.description ??
     `Read ${category.name.toLowerCase()} stories from cities across the Philippines.`;
@@ -56,7 +56,7 @@ async function BlogCategoryStructuredData({ params }: MetadataProps) {
   const category = await loadBlogCategory(slug);
   if (!category) return null;
 
-  const path = seoPath(slug);
+  const path = seoPath(category.slug);
   const schema = {
     "@context": "https://schema.org",
     "@type": "CollectionPage",
