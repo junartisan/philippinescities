@@ -15,6 +15,7 @@ from app.database import get_db
 from app.deps import get_current_active_user
 from app.models import (
     ArticleAccessOverride,
+    BillingInterval,
     Business,
     BusinessStatus,
     FeaturedPaymentStatus,
@@ -23,6 +24,7 @@ from app.models import (
     ManualPayment,
     PaymentMethod,
     PaymentStatus,
+    SubscriptionPlan,
     User,
     UserRole,
 )
@@ -37,9 +39,38 @@ from app.schemas import (
     ManualPaymentCreate,
     ManualPaymentOut,
     PortalSessionOut,
+    SubscriptionPlanOut,
 )
 
 router = APIRouter(prefix="/billing", tags=["Billing"])
+
+
+PLAN_DEFAULTS = [
+    {"key": "monthly", "name": "Monthly subscription", "interval": BillingInterval.monthly, "amount_php": 0},
+    {"key": "yearly", "name": "Yearly subscription", "interval": BillingInterval.yearly, "amount_php": 0},
+]
+
+
+def ensure_subscription_plans(db: Session) -> list[SubscriptionPlan]:
+    existing = {plan.key: plan for plan in db.scalars(select(SubscriptionPlan)).all()}
+    changed = False
+    for item in PLAN_DEFAULTS:
+        plan = existing.get(item["key"])
+        if plan is None:
+            plan = SubscriptionPlan(**item, is_active=True)
+            db.add(plan)
+            existing[item["key"]] = plan
+            changed = True
+    if changed:
+        db.commit()
+        for plan in existing.values():
+            db.refresh(plan)
+    return [existing["monthly"], existing["yearly"]]
+
+
+def active_subscription_plans(db: Session) -> list[SubscriptionPlan]:
+    plans = ensure_subscription_plans(db)
+    return [plan for plan in plans if plan.is_active]
 
 
 def _owned_business(db: Session, business_id: int, user: User) -> Business:
@@ -95,10 +126,12 @@ def _pending_manual_payment(db: Session, business_id: int) -> ManualPayment | No
 
 
 @router.get("/config", response_model=BillingConfigOut)
-def billing_config():
+def billing_config(db: Session = Depends(get_db)):
+    plans = active_subscription_plans(db)
     return BillingConfigOut(
         enabled=stripe_configured(),
         plan_name=settings.stripe_plan_name,
+        plans=plans,
     )
 
 
@@ -107,6 +140,7 @@ def account_billing(
     user: User = Depends(get_current_active_user),
     db: Session = Depends(get_db),
 ):
+    plans = active_subscription_plans(db)
     businesses = (
         db.scalars(
             select(Business)
@@ -189,6 +223,7 @@ def account_billing(
                     stripe_enabled=stripe_configured(),
                     plan_name=settings.stripe_plan_name,
                     has_customer=bool(user.stripe_customer_id),
+                    plans=plans,
                 ),
                 featured=FeaturedStatusOut(
                     business_id=business.id,
@@ -222,27 +257,21 @@ def account_billing(
             if item.status == FeaturedRequestStatus.pending
             and item.payment_status == FeaturedPaymentStatus.pending
         ),
+        plans=plans,
         businesses=items,
     )
 
 
 @router.get("/businesses/{business_id}", response_model=BillingStatusOut)
-def business_billing_status(
+def billing_status(
     business_id: int,
     user: User = Depends(get_current_active_user),
     db: Session = Depends(get_db),
 ):
-    business = db.get(Business, business_id)
-    if business is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Business not found")
-    if business.owner_id != user.id and not has_role(user, UserRole.admin):
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="You cannot view this listing's billing status",
-        )
-    owner = business.owner
+    business = _owned_business(db, business_id, user)
     latest_payment = _latest_manual_payment(db, business.id)
     pending_payment = _pending_manual_payment(db, business.id)
+    plans = active_subscription_plans(db)
     return BillingStatusOut(
         business_id=business.id,
         is_paid=business.is_paid,
@@ -255,7 +284,8 @@ def business_billing_status(
         latest_manual_payment=latest_payment,
         stripe_enabled=stripe_configured(),
         plan_name=settings.stripe_plan_name,
-        has_customer=bool(owner and owner.stripe_customer_id),
+        has_customer=user.stripe_customer_id is not None,
+        plans=plans,
     )
 
 
@@ -322,6 +352,12 @@ def submit_manual_payment(
 
     reference = payload.reference.strip() if payload.reference else None
     notes = payload.notes.strip() if payload.notes else None
+    plan = None
+    if payload.plan_key:
+        plans = ensure_subscription_plans(db)
+        plan = next((item for item in plans if item.key == payload.plan_key and item.is_active), None)
+        if plan is None:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid subscription plan")
     if payload.method in {PaymentMethod.bank_transfer, PaymentMethod.gcash} and not reference:
         label = "bank transfer" if payload.method == PaymentMethod.bank_transfer else "GCash"
         raise HTTPException(
@@ -333,6 +369,8 @@ def submit_manual_payment(
         business_id=business.id,
         user_id=user.id,
         method=payload.method,
+        plan_key=plan.key if plan else None,
+        amount_php=plan.amount_php if plan else None,
         reference=reference,
         notes=notes,
         status=PaymentStatus.pending,

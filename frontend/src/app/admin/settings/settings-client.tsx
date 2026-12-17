@@ -13,15 +13,16 @@ import {
   Spinner,
 } from "@/components/ui";
 import { cn } from "@/lib/utils";
-import type { SiteSettings } from "@/lib/types";
+import type { SiteSettings, SubscriptionPlan } from "@/lib/types";
 import { AdminPaymentsClient } from "../payments/payments-client";
 
-type Tab = "integrations" | "branding" | "payments";
+type Tab = "integrations" | "branding" | "payments" | "plans";
 
 const tabs: Array<{ value: Tab; label: string }> = [
   { value: "integrations", label: "Google Analytics & Ads" },
   { value: "branding", label: "Logo & favicon" },
   { value: "payments", label: "Payments" },
+  { value: "plans", label: "Subscription plans" },
 ];
 
 export function AdminSettingsClient({ initialTab = "integrations" }: { initialTab?: Tab }) {
@@ -30,7 +31,7 @@ export function AdminSettingsClient({ initialTab = "integrations" }: { initialTa
   const searchParams = useSearchParams();
   const tabParam = searchParams.get("tab");
   const tab: Tab =
-    tabParam === "branding" || tabParam === "payments"
+    tabParam === "branding" || tabParam === "payments" || tabParam === "plans"
       ? tabParam
       : initialTab;
 
@@ -46,11 +47,16 @@ export function AdminSettingsClient({ initialTab = "integrations" }: { initialTa
   const [uploading, setUploading] = useState<"logo" | "favicon" | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [plans, setPlans] = useState<SubscriptionPlan[]>([]);
+  const [plansBusy, setPlansBusy] = useState(false);
 
   useEffect(() => {
     let active = true;
-    api<SiteSettings>("/api/admin/settings")
-      .then((data) => {
+    Promise.all([
+      api<SiteSettings>("/api/admin/settings"),
+      api<SubscriptionPlan[]>("/api/admin/subscription-plans").catch(() => [] as SubscriptionPlan[]),
+    ])
+      .then(([data, planData]) => {
         if (!active) return;
         setForm({
           google_analytics_id: data.google_analytics_id ?? "",
@@ -59,6 +65,7 @@ export function AdminSettingsClient({ initialTab = "integrations" }: { initialTa
           site_logo_url: data.site_logo_url ?? "",
           site_favicon_url: data.site_favicon_url ?? "",
         });
+        setPlans(planData);
       })
       .catch((err) => {
         if (active) setError(errorMessage(err));
@@ -141,6 +148,24 @@ export function AdminSettingsClient({ initialTab = "integrations" }: { initialTa
     }
   }
 
+  async function savePlan(plan: SubscriptionPlan) {
+    setPlansBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const saved = await api<SubscriptionPlan>(`/api/admin/subscription-plans/${plan.key}`, {
+        method: "PATCH",
+        body: { amount_php: Number(plan.amount_php) || 0, is_active: plan.is_active, name: plan.name },
+      });
+      setPlans((prev) => prev.map((p) => (p.key === saved.key ? saved : p)));
+      setNotice(`${saved.name} saved.`);
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setPlansBusy(false);
+    }
+  }
+
   return (
     <div className="space-y-6">
       <div>
@@ -175,6 +200,36 @@ export function AdminSettingsClient({ initialTab = "integrations" }: { initialTa
 
       {tab === "payments" ? (
         <AdminPaymentsClient />
+      ) : tab === "plans" ? (
+        <div className="mx-auto max-w-3xl space-y-4">
+          {error ? <Alert>{error}</Alert> : null}
+          {notice ? <Alert tone="success">{notice}</Alert> : null}
+          <div className="rounded-2xl border border-stone-200 bg-white p-6 shadow-sm">
+            <h3 className="text-base font-semibold text-slate-900">Subscription plans</h3>
+            <p className="mt-1 text-sm text-slate-500">Set monthly/yearly amounts (PHP) shown to business owners when subscribing.</p>
+            <div className="mt-5 space-y-4">
+              {plans.map((plan) => (
+                <div key={plan.key} className="grid gap-3 rounded-xl border border-stone-200 p-4 sm:grid-cols-[1fr_180px_120px_auto] sm:items-end">
+                  <Field label="Plan name" htmlFor={`plan-name-${plan.key}`}>
+                    <input id={`plan-name-${plan.key}`} className={inputClass} value={plan.name} onChange={(e)=>setPlans((prev)=>prev.map((x)=>x.key===plan.key?{...x,name:e.target.value}:x))} />
+                  </Field>
+                  <Field label="Amount (PHP)" htmlFor={`plan-amount-${plan.key}`} hint={plan.interval}>
+                    <input id={`plan-amount-${plan.key}`} type="number" min={0} className={inputClass} value={plan.amount_php} onChange={(e)=>setPlans((prev)=>prev.map((x)=>x.key===plan.key?{...x,amount_php:Number(e.target.value)}:x))} />
+                  </Field>
+                  <label className="flex items-center gap-2 rounded-lg border border-stone-200 px-3 py-2 text-sm text-slate-700">
+                    <input type="checkbox" checked={plan.is_active} onChange={(e)=>setPlans((prev)=>prev.map((x)=>x.key===plan.key?{...x,is_active:e.target.checked}:x))} />
+                    Active
+                  </label>
+                  <button type="button" className={buttonClass("primary","sm")} disabled={plansBusy} onClick={()=>void savePlan(plan)}>
+                    {plansBusy ? <Spinner className="h-4 w-4" /> : null}
+                    Save
+                  </button>
+                </div>
+              ))}
+              {plans.length === 0 ? <p className="text-sm text-slate-500">No plans found.</p> : null}
+            </div>
+          </div>
+        </div>
       ) : loading ? (
         <PageLoader label="Loading settings…" />
       ) : (

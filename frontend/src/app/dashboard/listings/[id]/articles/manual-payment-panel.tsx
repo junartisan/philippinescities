@@ -41,10 +41,14 @@ export function ManualPaymentPanel({
   onSubmitted: (message: string) => Promise<void>;
 }) {
   const [method, setMethod] = useState<PaymentMethod>("cash");
+  const [planKey, setPlanKey] = useState<string>("monthly");
   const [reference, setReference] = useState("");
   const [notes, setNotes] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+
+  const plans = (billing.plans ?? []).filter((plan) => plan.is_active);
+  const selectedPlan = plans.find((plan) => plan.key === planKey) ?? plans[0] ?? null;
 
   if (businessStatus !== "approved" || billing.is_paid) {
     return null;
@@ -59,6 +63,10 @@ export function ManualPaymentPanel({
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
+    if (!selectedPlan) {
+      setError("Select a subscription plan.");
+      return;
+    }
     if ((method === "bank_transfer" || method === "gcash") && !reference.trim()) {
       setError(
         method === "gcash"
@@ -71,6 +79,7 @@ export function ManualPaymentPanel({
     try {
       const payload: ManualPaymentPayload = {
         method,
+        plan_key: selectedPlan.key,
         reference: reference.trim() || null,
         notes: notes.trim() || null,
       };
@@ -210,6 +219,14 @@ export function ManualPaymentPanel({
 
           <form onSubmit={submit} className="mt-5 space-y-4">
             <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Subscription plan" htmlFor="manual-plan" hint={selectedPlan ? `Amount: PHP ${selectedPlan.amount_php.toLocaleString()} / ${selectedPlan.interval}` : "Choose monthly or yearly."}>
+                <select id="manual-plan" className={selectClass} value={selectedPlan?.key ?? planKey} onChange={(e)=>setPlanKey(e.target.value)}>
+                  {plans.length === 0 ? <option value="monthly">Monthly</option> : null}
+                  {plans.map((plan) => (
+                    <option key={plan.key} value={plan.key}>{plan.name} (PHP {plan.amount_php.toLocaleString()} / {plan.interval})</option>
+                  ))}
+                </select>
+              </Field>
               <Field label="Payment method" htmlFor="manual-method">
                 <select
                   id="manual-method"

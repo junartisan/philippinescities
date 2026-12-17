@@ -36,6 +36,7 @@ from app.models import (
     PaymentStatus,
     Review,
     SiteSetting,
+    SubscriptionPlan,
     User,
     UserRole,
     UserRoleAssignment,
@@ -78,6 +79,8 @@ from app.schemas import (
     RoleUpdate,
     SubscriptionApprove,
     SubscriptionDisapprove,
+    SubscriptionPlanOut,
+    SubscriptionPlanUpdate,
     UserOut,
 )
 from app.utils import (
@@ -137,6 +140,57 @@ def update_site_settings(
             db.add(setting)
     db.commit()
     return SiteSettingOut(**_site_settings_map(db))
+
+PLAN_DEFAULTS = [
+    {"key": "monthly", "name": "Monthly subscription", "interval": "monthly", "amount_php": 0},
+    {"key": "yearly", "name": "Yearly subscription", "interval": "yearly", "amount_php": 0},
+]
+
+
+def ensure_subscription_plans(db: Session) -> list[SubscriptionPlan]:
+    from app.models import BillingInterval
+    existing = {plan.key: plan for plan in db.scalars(select(SubscriptionPlan)).all()}
+    changed = False
+    for item in PLAN_DEFAULTS:
+        plan = existing.get(item["key"])
+        if plan is None:
+            plan = SubscriptionPlan(
+                key=item["key"], name=item["name"], interval=BillingInterval(item["interval"]), amount_php=item["amount_php"], is_active=True
+            )
+            db.add(plan)
+            existing[item["key"]] = plan
+            changed = True
+    if changed:
+        db.commit()
+        for plan in existing.values():
+            db.refresh(plan)
+    return [existing["monthly"], existing["yearly"]]
+
+
+@router.get("/subscription-plans", response_model=list[SubscriptionPlanOut])
+def list_subscription_plans(_: User = Depends(get_current_admin), db: Session = Depends(get_db)):
+    return ensure_subscription_plans(db)
+
+
+@router.patch("/subscription-plans/{plan_key}", response_model=SubscriptionPlanOut)
+def update_subscription_plan(
+    plan_key: str,
+    payload: SubscriptionPlanUpdate,
+    _: User = Depends(get_current_admin),
+    db: Session = Depends(get_db),
+):
+    plans = {plan.key: plan for plan in ensure_subscription_plans(db)}
+    plan = plans.get(plan_key)
+    if plan is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Subscription plan not found")
+    if payload.name is not None:
+        plan.name = payload.name.strip()
+    plan.amount_php = payload.amount_php
+    plan.is_active = payload.is_active
+    db.add(plan)
+    db.commit()
+    db.refresh(plan)
+    return plan
 
 BUSINESS_CSV_HEADERS = [
     "id",
@@ -1074,7 +1128,8 @@ def approve_manual_payment(
             detail="This listing already has an active Stripe subscription",
         )
 
-    paid_until = payload.paid_until or (utcnow() + timedelta(days=30))
+    default_days = 365 if payment.plan_key == "yearly" else 30
+    paid_until = payload.paid_until or (utcnow() + timedelta(days=default_days))
     if paid_until.tzinfo is None:
         paid_until = paid_until.replace(tzinfo=timezone.utc)
     else:

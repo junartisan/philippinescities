@@ -148,6 +148,11 @@ class PaymentStatus(str, enum.Enum):
     rejected = "rejected"
 
 
+class BillingInterval(str, enum.Enum):
+    monthly = "monthly"
+    yearly = "yearly"
+
+
 class ArticleAccessOverride(str, enum.Enum):
     approved = "approved"
     rejected = "rejected"
@@ -778,6 +783,19 @@ class SiteSetting(TimestampMixin, Base):
     value: Mapped[str | None] = mapped_column(Text)
 
 
+class SubscriptionPlan(TimestampMixin, Base):
+    __tablename__ = "subscription_plans"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    key: Mapped[str] = mapped_column(String(50), unique=True, index=True, nullable=False)
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    interval: Mapped[BillingInterval] = mapped_column(
+        enum_column(BillingInterval), nullable=False
+    )
+    amount_php: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    is_active: Mapped[bool] = mapped_column(default=True, nullable=False)
+
+
 class BlogContributorProfile(TimestampMixin, Base):
     __tablename__ = "blog_contributor_profiles"
 
@@ -825,6 +843,8 @@ class ManualPayment(TimestampMixin, Base):
     method: Mapped[PaymentMethod] = mapped_column(
         enum_column(PaymentMethod), index=True, nullable=False
     )
+    plan_key: Mapped[str | None] = mapped_column(String(50), index=True)
+    amount_php: Mapped[int | None] = mapped_column(Integer)
     reference: Mapped[str | None] = mapped_column(String(255))
     notes: Mapped[str | None] = mapped_column(String(2000))
     status: Mapped[PaymentStatus] = mapped_column(

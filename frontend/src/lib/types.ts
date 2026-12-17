@@ -431,9 +431,21 @@ export interface ContributorPostPayload {
   submit_for_review: boolean;
 }
 
+export type BillingInterval = "monthly" | "yearly";
+
+export interface SubscriptionPlan {
+  id: number;
+  key: string;
+  name: string;
+  interval: BillingInterval;
+  amount_php: number;
+  is_active: boolean;
+}
+
 export interface BillingConfig {
   enabled: boolean;
   plan_name: string;
+  plans?: SubscriptionPlan[];
 }
 
 export interface ManualPayment {
@@ -441,6 +453,8 @@ export interface ManualPayment {
   business_id: number;
   user_id: number | null;
   method: PaymentMethod;
+  plan_key?: string | null;
+  amount_php?: number | null;
   reference: string | null;
   notes: string | null;
   status: ManualPaymentStatus;
@@ -455,6 +469,7 @@ export interface ManualPayment {
 
 export interface ManualPaymentPayload {
   method: PaymentMethod;
+  plan_key?: string | null;
   reference: string | null;
   notes: string | null;
 }
@@ -486,6 +501,7 @@ export interface BillingStatus {
   stripe_enabled: boolean;
   plan_name: string;
   has_customer: boolean;
+  plans?: SubscriptionPlan[];
 }
 
 export interface FeaturedRequest {
@@ -551,6 +567,7 @@ export interface AccountBilling {
   active_article_subscriptions: number;
   active_featured_listings: number;
   pending_payments: number;
+  plans?: SubscriptionPlan[];
   businesses: AccountBillingBusiness[];
 }
 

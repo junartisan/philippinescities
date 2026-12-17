@@ -15,6 +15,7 @@ from pydantic import (
 from app.models import (
     ArticleAccessOverride,
     ArticleType,
+    BillingInterval,
     BlogContributorStatus,
     BusinessInvitationStatus,
     BusinessStatus,
@@ -1006,6 +1007,7 @@ class ContributorPostUpdate(StrictModel):
 
 class ManualPaymentCreate(StrictModel):
     method: PaymentMethod
+    plan_key: str | None = Field(default=None, max_length=50)
     reference: str | None = Field(default=None, max_length=255)
     notes: str | None = Field(default=None, max_length=2000)
 
@@ -1024,6 +1026,8 @@ class ManualPaymentOut(ORMModel):
     business_id: int
     user_id: int | None
     method: PaymentMethod
+    plan_key: str | None = None
+    amount_php: int | None = None
     reference: str | None
     notes: str | None
     status: PaymentStatus
@@ -1089,6 +1093,22 @@ class FeaturedStatusOut(StrictModel):
 class BillingConfigOut(StrictModel):
     enabled: bool
     plan_name: str
+    plans: list["SubscriptionPlanOut"] = []
+
+
+class SubscriptionPlanOut(ORMModel):
+    id: int
+    key: str
+    name: str
+    interval: BillingInterval
+    amount_php: int
+    is_active: bool
+
+
+class SubscriptionPlanUpdate(StrictModel):
+    amount_php: int = Field(ge=0, le=1000000)
+    is_active: bool = True
+    name: str | None = Field(default=None, min_length=2, max_length=120)
 
 
 class SubscriptionApprove(StrictModel):
@@ -1113,6 +1133,7 @@ class BillingStatusOut(StrictModel):
     stripe_enabled: bool
     plan_name: str
     has_customer: bool
+    plans: list[SubscriptionPlanOut] = []
 
 
 class AccountBillingBusinessOut(StrictModel):
@@ -1132,6 +1153,7 @@ class AccountBillingOut(StrictModel):
     active_article_subscriptions: int
     active_featured_listings: int
     pending_payments: int
+    plans: list[SubscriptionPlanOut] = []
     businesses: list[AccountBillingBusinessOut]
 
 

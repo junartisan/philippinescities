@@ -56,8 +56,8 @@ function historyEntries(item: AccountBillingBusiness): PaymentHistoryEntry[] {
   const entries: PaymentHistoryEntry[] = [
     ...item.manual_payments.map((payment: ManualPayment) => ({
       key: `manual-${payment.id}`,
-      label: "Article subscription",
-      method: PAYMENT_METHOD_LABELS[payment.method],
+      label: payment.plan_key ? `Article subscription (${payment.plan_key})` : "Article subscription",
+      method: `${PAYMENT_METHOD_LABELS[payment.method]}${typeof payment.amount_php === "number" ? ` · PHP ${payment.amount_php.toLocaleString()}` : ""}`,
       status: MANUAL_PAYMENT_STATUS_LABELS[payment.status],
       tone: manualPaymentTone(payment.status),
       reference: payment.reference,
@@ -231,6 +231,20 @@ export default function BillingAccountPage() {
               </span>
             </div>
           </Alert>
+
+          {account.plans && account.plans.length > 0 ? (
+            <div className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
+              <h3 className="text-sm font-semibold text-slate-900">Subscription plans</h3>
+              <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                {account.plans.map((plan) => (
+                  <div key={plan.key} className="rounded-xl border border-stone-200 bg-stone-50 px-4 py-3">
+                    <p className="text-sm font-medium text-slate-900">{plan.name}</p>
+                    <p className="mt-1 text-lg font-semibold text-emerald-700">PHP {plan.amount_php.toLocaleString()} <span className="text-xs font-medium text-slate-500">/ {plan.interval}</span></p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : null}
 
           <div className="space-y-5">
             {account.businesses.map((item) => {

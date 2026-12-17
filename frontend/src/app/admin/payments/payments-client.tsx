@@ -226,6 +226,10 @@ export function AdminPaymentsClient() {
                       {payment.user?.full_name ?? "Unknown user"}
                       {payment.user?.email ? ` (${payment.user.email})` : ""}
                     </p>
+                    <p className="mt-2 text-sm text-slate-600">
+                      <span className="font-medium text-slate-700">Plan:</span>{" "}
+                      {payment.plan_key ? `${payment.plan_key}${typeof payment.amount_php === "number" ? ` (PHP ${payment.amount_php.toLocaleString()})` : ""}` : "Not specified"}
+                    </p>
                     {payment.reference ? (
                       <p className="mt-2 text-sm text-slate-600">
                         <span className="font-medium text-slate-700">Reference:</span>{" "}

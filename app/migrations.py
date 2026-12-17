@@ -362,6 +362,26 @@ def ensure_schema(engine: Engine) -> None:
                 "ON city_post_comments (created_at)"
             )
 
+    if "manual_payments" in inspector.get_table_names():
+        existing = {column["name"] for column in inspector.get_columns("manual_payments")}
+        with engine.begin() as connection:
+            if "paid_until" not in existing:
+                connection.exec_driver_sql(
+                    f"ALTER TABLE manual_payments ADD COLUMN paid_until {timestamp_type}"
+                )
+            if "plan_key" not in existing:
+                connection.exec_driver_sql(
+                    "ALTER TABLE manual_payments ADD COLUMN plan_key VARCHAR(50)"
+                )
+            if "amount_php" not in existing:
+                connection.exec_driver_sql(
+                    "ALTER TABLE manual_payments ADD COLUMN amount_php INTEGER"
+                )
+            connection.exec_driver_sql(
+                "CREATE INDEX IF NOT EXISTS ix_manual_payments_plan_key "
+                "ON manual_payments (plan_key)"
+            )
+
     if "blog_contributor_profiles" in inspector.get_table_names():
         existing = {
             column["name"] for column in inspector.get_columns("blog_contributor_profiles")
@@ -392,6 +412,21 @@ def ensure_schema(engine: Engine) -> None:
                 f"created_at {timestamp_type} NOT NULL, "
                 f"updated_at {timestamp_type} NOT NULL)"
             )
+        if "subscription_plans" not in table_names:
+            connection.exec_driver_sql(
+                f"CREATE TABLE IF NOT EXISTS subscription_plans ("
+                f"id {id_type}, "
+                "key VARCHAR(50) NOT NULL UNIQUE, "
+                "name VARCHAR(120) NOT NULL, "
+                "interval VARCHAR(20) NOT NULL, "
+                "amount_php INTEGER NOT NULL DEFAULT 0, "
+                "is_active BOOLEAN NOT NULL DEFAULT TRUE, "
+                f"created_at {timestamp_type} NOT NULL, "
+                f"updated_at {timestamp_type} NOT NULL)"
+            )
+        connection.exec_driver_sql(
+            "CREATE INDEX IF NOT EXISTS ix_subscription_plans_key ON subscription_plans (key)"
+        )
         if "user_roles" not in table_names:
             connection.exec_driver_sql(
                 "CREATE TABLE IF NOT EXISTS user_roles ("
