@@ -2,18 +2,22 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ChevronDown,
   LayoutDashboard,
   ListPlus,
   LogOut,
+  PenSquare,
+  ReceiptText,
   ShieldCheck,
   UserRound,
 } from "lucide-react";
 import { isNavLinkActive } from "@/components/nav-dropdown";
 import { Avatar } from "@/components/ui";
-import type { User } from "@/lib/types";
+import { api } from "@/lib/api";
+import { hasRole } from "@/lib/roles";
+import type { AccountBilling, User } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 type MenuLink = {
@@ -21,6 +25,26 @@ type MenuLink = {
   label: string;
   icon: typeof UserRound;
 };
+
+function hasBillingAccess(account: AccountBilling | null): boolean {
+  if (!account) return false;
+  return (
+    account.has_stripe_customer ||
+    account.active_article_subscriptions > 0 ||
+    account.active_featured_listings > 0 ||
+    account.pending_payments > 0 ||
+    account.businesses.some(
+      (item) =>
+        item.article.is_paid ||
+        item.article.manual_payment_pending ||
+        item.article.subscription_status !== null ||
+        item.featured.is_featured ||
+        item.featured.pending_request !== null ||
+        item.manual_payments.length > 0 ||
+        item.featured_requests.length > 0,
+    )
+  );
+}
 
 export function AccountMenu({
   user,
@@ -35,10 +59,31 @@ export function AccountMenu({
 }) {
   const pathname = usePathname();
   const ref = useRef<HTMLDetailsElement>(null);
+  const [showBilling, setShowBilling] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    void api<AccountBilling>("/api/billing/account")
+      .then((account) => {
+        if (active) setShowBilling(hasBillingAccess(account));
+      })
+      .catch(() => {
+        if (active) setShowBilling(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [user.id]);
 
   const links: MenuLink[] = [
     { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
     { href: "/services/account", label: "Services", icon: UserRound },
+    ...(showBilling
+      ? [{ href: "/dashboard/billing", label: "Billing & payments", icon: ReceiptText }]
+      : []),
+    ...(hasRole(user, "editor")
+      ? [{ href: "/dashboard/blog-profile", label: "Writer profile", icon: PenSquare }]
+      : []),
     ...(canAccessAdmin
       ? [{ href: "/admin", label: consoleTitle, icon: ShieldCheck }]
       : []),

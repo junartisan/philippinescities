@@ -2,11 +2,15 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Plus } from "lucide-react";
 import { RequireAuth } from "@/components/guards";
+import { useAuth } from "@/components/auth-provider";
 import { buttonClass } from "@/components/ui";
+import { api } from "@/lib/api";
+import { hasRole } from "@/lib/roles";
 import { cn } from "@/lib/utils";
+import type { AccountBilling } from "@/lib/types";
 
 type Tab = {
   href: string;
@@ -14,12 +18,10 @@ type Tab = {
   exact?: boolean;
 };
 
-const tabs: Tab[] = [
+const baseTabs: Tab[] = [
   { href: "/dashboard", label: "Overview", exact: true },
   { href: "/dashboard/profile", label: "Profile & address" },
   { href: "/dashboard/listings", label: "My listings" },
-  { href: "/dashboard/billing", label: "Billing & payments" },
-  { href: "/dashboard/blog-profile", label: "Writer profile" },
 ];
 
 const listingTabs: Tab[] = [
@@ -34,11 +36,54 @@ function isActive(pathname: string, href: string, exact = false) {
     : pathname === href || pathname.startsWith(`${href}/`);
 }
 
+function hasBillingAccess(account: AccountBilling | null): boolean {
+  if (!account) return false;
+  return (
+    account.has_stripe_customer ||
+    account.active_article_subscriptions > 0 ||
+    account.active_featured_listings > 0 ||
+    account.pending_payments > 0 ||
+    account.businesses.some(
+      (item) =>
+        item.article.is_paid ||
+        item.article.manual_payment_pending ||
+        item.article.subscription_status !== null ||
+        item.featured.is_featured ||
+        item.featured.pending_request !== null ||
+        item.manual_payments.length > 0 ||
+        item.featured_requests.length > 0,
+    )
+  );
+}
+
 export function DashboardConsoleLayout({ children }: { children: ReactNode }) {
   const pathname = usePathname();
+  const { user } = useAuth();
+  const [showBilling, setShowBilling] = useState(false);
   const listingsActive =
     isActive(pathname, "/dashboard/listings") ||
     listingTabs.some((tab) => isActive(pathname, tab.href));
+
+  useEffect(() => {
+    if (!user) return;
+    let active = true;
+    void api<AccountBilling>("/api/billing/account")
+      .then((account) => {
+        if (active) setShowBilling(hasBillingAccess(account));
+      })
+      .catch(() => {
+        if (active) setShowBilling(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [user]);
+
+  const tabs: Tab[] = [
+    ...baseTabs,
+    ...(showBilling ? [{ href: "/dashboard/billing", label: "Billing & payments" }] : []),
+    ...(hasRole(user, "editor") ? [{ href: "/dashboard/blog-profile", label: "Writer profile" }] : []),
+  ];
 
   return (
     <RequireAuth>

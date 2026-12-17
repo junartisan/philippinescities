@@ -44,10 +44,24 @@ export async function generateMetadata({ params }: MetadataProps): Promise<Metad
   const location = [business.city.name, business.city.province]
     .filter(Boolean)
     .join(", ");
+  const street = [business.address, business.address_line2, business.barangay]
+    .filter(Boolean)
+    .join(", ");
+  const content = [
+    business.description,
+    business.promo_headline,
+    business.promo_details,
+    business.category?.name ? `${business.category.name} in ${location}.` : location,
+    street || location ? `Address: ${[street, location].filter(Boolean).join(", ")}.` : null,
+    business.hours ? `Hours: ${business.hours}.` : null,
+  ]
+    .filter((value): value is string => typeof value === "string" && value.trim().length > 0)
+    .join(" ");
+
   return buildMetadata({
     title: `${business.name} in ${location}`,
     description:
-      excerpt(business.description, 160) ||
+      excerpt(content, 160) ||
       `${business.name} is listed in ${location}. Find contact details, reviews, and local business information on Philippines Cities.`,
     path,
     image: primaryBusinessPhoto(business.photos)?.url ?? business.logo_url,
