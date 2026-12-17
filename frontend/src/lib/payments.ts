@@ -9,6 +9,7 @@ import type {
 export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
   cash: "Cash",
   bank_transfer: "Bank transfer",
+  gcash: "GCash",
 };
 
 export const FEATURED_PAYMENT_METHOD_LABELS: Record<
@@ -17,6 +18,7 @@ export const FEATURED_PAYMENT_METHOD_LABELS: Record<
 > = {
   cash: "Cash",
   bank_transfer: "Bank transfer",
+  gcash: "GCash",
   stripe: "Card via Stripe",
 };
 

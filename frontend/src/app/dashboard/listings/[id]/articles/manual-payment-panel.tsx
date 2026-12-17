@@ -59,8 +59,12 @@ export function ManualPaymentPanel({
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
-    if (method === "bank_transfer" && !reference.trim()) {
-      setError("Enter the bank transfer reference number.");
+    if ((method === "bank_transfer" || method === "gcash") && !reference.trim()) {
+      setError(
+        method === "gcash"
+          ? "Enter the GCash reference number."
+          : "Enter the bank transfer reference number.",
+      );
       return;
     }
     setBusy(true);
@@ -95,7 +99,7 @@ export function ManualPaymentPanel({
           </span>
           <div>
             <h3 className="text-base font-semibold text-slate-900">
-              Pay by cash or bank transfer
+              Pay by cash, bank transfer, or GCash
             </h3>
             <p className="mt-0.5 text-sm text-slate-500">
               Submit payment details for admin approval. Article publishing
@@ -217,19 +221,24 @@ export function ManualPaymentPanel({
                 >
                   <option value="cash">Cash</option>
                   <option value="bank_transfer">Bank transfer</option>
+                  <option value="gcash">GCash</option>
                 </select>
               </Field>
               <Field
                 label={
                   method === "bank_transfer"
                     ? "Bank reference number"
-                    : "Receipt or reference"
+                    : method === "gcash"
+                      ? "GCash reference number"
+                      : "Receipt or reference"
                 }
                 htmlFor="manual-reference"
                 hint={
                   method === "bank_transfer"
                     ? "Required so the admin can match your transfer."
-                    : "Optional. Add a receipt number if available."
+                    : method === "gcash"
+                      ? "Required so the admin can match your GCash payment."
+                      : "Optional. Add a receipt number if available."
                 }
               >
                 <input
@@ -238,11 +247,13 @@ export function ManualPaymentPanel({
                   value={reference}
                   onChange={(event) => setReference(event.target.value)}
                   maxLength={255}
-                  required={method === "bank_transfer"}
+                  required={method === "bank_transfer" || method === "gcash"}
                   placeholder={
                     method === "bank_transfer"
                       ? "e.g. BPI-2026-00123"
-                      : "e.g. OR-1042"
+                      : method === "gcash"
+                        ? "e.g. GCash ref no."
+                        : "e.g. OR-1042"
                   }
                 />
               </Field>

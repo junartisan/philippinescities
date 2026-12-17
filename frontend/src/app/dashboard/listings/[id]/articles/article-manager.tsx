@@ -432,7 +432,7 @@ export function ArticleManager() {
           ) : !billing.stripe_enabled ? (
             <Alert tone="info">
               Online card billing is not configured on this server. Use the
-              cash or bank transfer request below to unlock article
+              cash, bank transfer, or GCash request below to unlock article
               publishing.
             </Alert>
           ) : billing.is_paid ? (

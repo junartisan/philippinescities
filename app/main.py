@@ -97,7 +97,7 @@ app = FastAPI(
         {"name": "Contributors", "description": "Approved blog contributors and their submissions"},
         {"name": "Uploads", "description": "Cover image uploads for articles and city blog posts"},
         {"name": "Featured listings", "description": "Paid featured placements for approved business listings"},
-        {"name": "Billing", "description": "Paid listing subscriptions via Stripe, cash, or bank transfer"},
+        {"name": "Billing", "description": "Paid listing subscriptions via Stripe, cash, bank transfer, or GCash"},
         {"name": "Admin", "description": "Moderation and approval workflows"},
         {"name": "Service marketplace", "description": "Local service discovery, provider cards, bookings, and reviews"},
         {"name": "Health", "description": "Service health checks"},

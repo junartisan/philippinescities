@@ -147,7 +147,7 @@ export function AdminPaymentsClient() {
           Subscription payments
         </h2>
         <p className="mt-2 text-sm text-slate-600">
-          Review cash and bank transfer requests. Approving a payment makes the
+          Review cash, bank transfer, and GCash requests. Approving a payment makes the
           business eligible to publish business articles.
         </p>
       </div>
@@ -179,7 +179,7 @@ export function AdminPaymentsClient() {
         <EmptyState
           icon={<ReceiptText className="h-6 w-6" />}
           title="No payments in this view"
-          description="New cash and bank transfer requests will appear here."
+          description="New cash, bank transfer, and GCash requests will appear here."
         />
       ) : (
         <div className="grid gap-4">
@@ -206,10 +206,10 @@ export function AdminPaymentsClient() {
                     </div>
                     <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500">
                       <span className="inline-flex items-center gap-1">
-                        {payment.method === "bank_transfer" ? (
-                          <Landmark className="h-3.5 w-3.5" />
-                        ) : (
+                        {payment.method === "cash" ? (
                           <Banknote className="h-3.5 w-3.5" />
+                        ) : (
+                          <Landmark className="h-3.5 w-3.5" />
                         )}
                         {PAYMENT_METHOD_LABELS[payment.method]}
                       </span>

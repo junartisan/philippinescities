@@ -28,9 +28,9 @@ export type ArticleType =
 export type CityPostType = "article" | "event";
 export type CityPostReviewStatus = "draft" | "pending" | "approved" | "rejected";
 export type BlogContributorStatus = "pending" | "approved" | "rejected";
-export type PaymentMethod = "cash" | "bank_transfer";
+export type PaymentMethod = "cash" | "bank_transfer" | "gcash";
 export type ManualPaymentStatus = "pending" | "approved" | "rejected";
-export type FeaturedPaymentMethod = "cash" | "bank_transfer" | "stripe";
+export type FeaturedPaymentMethod = "cash" | "bank_transfer" | "gcash" | "stripe";
 export type FeaturedPaymentStatus = "pending" | "paid" | "rejected";
 export type FeaturedRequestStatus = "pending" | "approved" | "rejected";
 

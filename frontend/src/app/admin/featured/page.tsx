@@ -232,7 +232,7 @@ export default function AdminFeaturedPage() {
                     <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-600">
                       {request.payment_method === "cash" ? (
                         <Banknote className="h-5 w-5" />
-                      ) : request.payment_method === "bank_transfer" ? (
+                      ) : request.payment_method === "bank_transfer" || request.payment_method === "gcash" ? (
                         <Landmark className="h-5 w-5" />
                       ) : (
                         <CreditCard className="h-5 w-5" />

@@ -219,12 +219,13 @@ def create_featured_request(
             detail="A featured listing request is already awaiting review",
         )
     if (
-        payload.payment_method == FeaturedPaymentMethod.bank_transfer
+        payload.payment_method in {FeaturedPaymentMethod.bank_transfer, FeaturedPaymentMethod.gcash}
         and not (payload.payment_reference or "").strip()
     ):
+        label = "bank transfer" if payload.payment_method == FeaturedPaymentMethod.bank_transfer else "GCash"
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="A bank transfer reference is required",
+            detail=f"A {label} reference is required",
         )
     if (
         payload.payment_method == FeaturedPaymentMethod.stripe

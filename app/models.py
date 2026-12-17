@@ -139,6 +139,7 @@ class BlogContributorStatus(str, enum.Enum):
 class PaymentMethod(str, enum.Enum):
     cash = "cash"
     bank_transfer = "bank_transfer"
+    gcash = "gcash"
 
 
 class PaymentStatus(str, enum.Enum):
@@ -155,6 +156,7 @@ class ArticleAccessOverride(str, enum.Enum):
 class FeaturedPaymentMethod(str, enum.Enum):
     cash = "cash"
     bank_transfer = "bank_transfer"
+    gcash = "gcash"
     stripe = "stripe"
 
 

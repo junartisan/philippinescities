@@ -227,9 +227,7 @@ export default function BillingAccountPage() {
               <CreditCard className="mt-0.5 h-4 w-4 shrink-0" />
               <span>
                 This account does not store card numbers. Stripe manages card
-                details, receipts, and subscription invoices. Cash and bank
-                transfer payments are recorded against each listing after admin
-                review.
+                details, receipts, and subscription invoices. Cash, bank transfer, and GCash payments are recorded against each listing after admin review.
               </span>
             </div>
           </Alert>

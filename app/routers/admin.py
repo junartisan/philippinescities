@@ -1178,8 +1178,12 @@ def approve_featured_request(
             detail="Only approved listings can be featured",
         )
     if (
-        featured_request.payment_method != FeaturedPaymentMethod.cash
-        and featured_request.payment_method != FeaturedPaymentMethod.bank_transfer
+        featured_request.payment_method
+        not in {
+            FeaturedPaymentMethod.cash,
+            FeaturedPaymentMethod.bank_transfer,
+            FeaturedPaymentMethod.gcash,
+        }
         and featured_request.payment_status != FeaturedPaymentStatus.paid
     ):
         raise HTTPException(

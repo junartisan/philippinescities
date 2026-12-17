@@ -322,10 +322,11 @@ def submit_manual_payment(
 
     reference = payload.reference.strip() if payload.reference else None
     notes = payload.notes.strip() if payload.notes else None
-    if payload.method == PaymentMethod.bank_transfer and not reference:
+    if payload.method in {PaymentMethod.bank_transfer, PaymentMethod.gcash} and not reference:
+        label = "bank transfer" if payload.method == PaymentMethod.bank_transfer else "GCash"
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="A bank transfer reference is required",
+            detail=f"A {label} reference is required",
         )
 
     payment = ManualPayment(

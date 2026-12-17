@@ -108,10 +108,15 @@ export function FeaturedListingPanel() {
     setError("");
     setNotice("");
     if (
-      form.payment_method === "bank_transfer" &&
+      (form.payment_method === "bank_transfer" ||
+        form.payment_method === "gcash") &&
       !form.payment_reference.trim()
     ) {
-      setError("Enter the bank transfer reference number.");
+      setError(
+        form.payment_method === "gcash"
+          ? "Enter the GCash reference number."
+          : "Enter the bank transfer reference number.",
+      );
       return;
     }
     setSubmitting(true);
@@ -376,7 +381,7 @@ export function FeaturedListingPanel() {
               </p>
             ) : (
               <p className="mt-3 text-xs text-amber-800">
-                An admin will verify your cash or bank transfer before approving
+                An admin will verify your cash, bank transfer, or GCash payment before approving
                 the placement.
               </p>
             )}
@@ -454,7 +459,7 @@ export function FeaturedListingPanel() {
                   hint={
                     featured.stripe_enabled
                       ? "Card payments are confirmed by Stripe."
-                      : "Card payments are not configured; use cash or bank transfer."
+                      : "Card payments are not configured; use cash, bank transfer, or GCash."
                   }
                 >
                   <select
@@ -471,6 +476,7 @@ export function FeaturedListingPanel() {
                   >
                     <option value="cash">Cash</option>
                     <option value="bank_transfer">Bank transfer</option>
+                    <option value="gcash">GCash</option>
                     <option value="stripe" disabled={!featured.stripe_enabled}>
                       Card via Stripe
                     </option>
@@ -480,13 +486,17 @@ export function FeaturedListingPanel() {
                   label={
                     form.payment_method === "bank_transfer"
                       ? "Bank reference number"
-                      : "Receipt or reference"
+                      : form.payment_method === "gcash"
+                        ? "GCash reference number"
+                        : "Receipt or reference"
                   }
                   htmlFor="featured-reference"
                   hint={
                     form.payment_method === "bank_transfer"
                       ? "Required so the admin can match your transfer."
-                      : "Optional. Add a receipt number if available."
+                      : form.payment_method === "gcash"
+                        ? "Required so the admin can match your GCash payment."
+                        : "Optional. Add a receipt number if available."
                   }
                 >
                   <input
@@ -500,11 +510,16 @@ export function FeaturedListingPanel() {
                       }))
                     }
                     maxLength={255}
-                    required={form.payment_method === "bank_transfer"}
+                    required={
+                      form.payment_method === "bank_transfer" ||
+                      form.payment_method === "gcash"
+                    }
                     placeholder={
                       form.payment_method === "bank_transfer"
                         ? "e.g. BPI-2026-00123"
-                        : "e.g. OR-1042"
+                        : form.payment_method === "gcash"
+                          ? "e.g. GCash ref no."
+                          : "e.g. OR-1042"
                     }
                   />
                 </Field>
@@ -554,7 +569,7 @@ export function FeaturedListingPanel() {
                 <p className="flex items-center gap-2 text-xs text-slate-500">
                   {form.payment_method === "cash" ? (
                     <Banknote className="h-4 w-4 text-slate-400" />
-                  ) : form.payment_method === "bank_transfer" ? (
+                  ) : form.payment_method === "bank_transfer" || form.payment_method === "gcash" ? (
                     <Landmark className="h-4 w-4 text-slate-400" />
                   ) : (
                     <CreditCard className="h-4 w-4 text-slate-400" />
