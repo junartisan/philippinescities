@@ -504,11 +504,22 @@ export interface BillingStatus {
   plans?: SubscriptionPlan[];
 }
 
+export interface FeaturedPlan {
+  id: number;
+  key: string;
+  name: string;
+  interval: BillingInterval;
+  amount_php: number;
+  is_active: boolean;
+}
+
 export interface FeaturedRequest {
   id: number;
   business_id: number;
   user_id: number | null;
   message: string | null;
+  plan_key?: string | null;
+  amount_php?: number | null;
   payment_method: FeaturedPaymentMethod;
   payment_status: FeaturedPaymentStatus;
   payment_reference: string | null;
@@ -525,6 +536,7 @@ export interface FeaturedRequest {
 
 export interface FeaturedRequestPayload {
   payment_method: FeaturedPaymentMethod;
+  plan_key?: string | null;
   message: string | null;
   payment_reference: string | null;
   payment_notes: string | null;
@@ -548,6 +560,7 @@ export interface FeaturedStatus {
   latest_request: FeaturedRequest | null;
   stripe_enabled: boolean;
   plan_name: string;
+  plans?: FeaturedPlan[];
 }
 
 export interface AccountBillingBusiness {

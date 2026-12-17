@@ -1042,6 +1042,7 @@ class ManualPaymentOut(ORMModel):
 
 class FeaturedRequestCreate(StrictModel):
     payment_method: FeaturedPaymentMethod
+    plan_key: str | None = Field(default=None, max_length=50)
     message: str | None = Field(default=None, max_length=1000)
     payment_reference: str | None = Field(default=None, max_length=255)
     payment_notes: str | None = Field(default=None, max_length=2000)
@@ -1061,6 +1062,8 @@ class FeaturedRequestOut(ORMModel):
     business_id: int
     user_id: int | None
     message: str | None
+    plan_key: str | None = None
+    amount_php: int | None = None
     payment_method: FeaturedPaymentMethod
     payment_status: FeaturedPaymentStatus
     payment_reference: str | None
@@ -1088,6 +1091,22 @@ class FeaturedStatusOut(StrictModel):
     latest_request: FeaturedRequestOut | None
     stripe_enabled: bool
     plan_name: str
+    plans: list["FeaturedPlanOut"] = []
+
+
+class FeaturedPlanOut(ORMModel):
+    id: int
+    key: str
+    name: str
+    interval: BillingInterval
+    amount_php: int
+    is_active: bool
+
+
+class FeaturedPlanUpdate(StrictModel):
+    amount_php: int = Field(ge=0, le=1000000)
+    is_active: bool = True
+    name: str | None = Field(default=None, min_length=2, max_length=120)
 
 
 class BillingConfigOut(StrictModel):

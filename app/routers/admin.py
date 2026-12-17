@@ -32,6 +32,7 @@ from app.models import (
     FeaturedPaymentStatus,
     FeaturedRequest,
     FeaturedRequestStatus,
+    FeaturedPlan,
     ManualPayment,
     PaymentStatus,
     Review,
@@ -81,6 +82,8 @@ from app.schemas import (
     SubscriptionDisapprove,
     SubscriptionPlanOut,
     SubscriptionPlanUpdate,
+    FeaturedPlanOut,
+    FeaturedPlanUpdate,
     UserOut,
 )
 from app.utils import (
@@ -183,6 +186,54 @@ def update_subscription_plan(
     plan = plans.get(plan_key)
     if plan is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Subscription plan not found")
+    if payload.name is not None:
+        plan.name = payload.name.strip()
+    plan.amount_php = payload.amount_php
+    plan.is_active = payload.is_active
+    db.add(plan)
+    db.commit()
+    db.refresh(plan)
+    return plan
+
+FEATURED_PLAN_DEFAULTS = [
+    {"key": "monthly", "name": "Monthly featured listing", "interval": "monthly", "amount_php": 0},
+]
+
+
+def ensure_featured_plans(db: Session) -> list[FeaturedPlan]:
+    from app.models import BillingInterval
+    existing = {plan.key: plan for plan in db.scalars(select(FeaturedPlan)).all()}
+    changed = False
+    for item in FEATURED_PLAN_DEFAULTS:
+        plan = existing.get(item["key"])
+        if plan is None:
+            plan = FeaturedPlan(key=item["key"], name=item["name"], interval=BillingInterval(item["interval"]), amount_php=item["amount_php"], is_active=True)
+            db.add(plan)
+            existing[item["key"]] = plan
+            changed = True
+    if changed:
+        db.commit()
+        for plan in existing.values():
+            db.refresh(plan)
+    return [existing["monthly"]]
+
+
+@router.get("/featured-plans", response_model=list[FeaturedPlanOut])
+def list_featured_plans(_: User = Depends(get_current_admin), db: Session = Depends(get_db)):
+    return ensure_featured_plans(db)
+
+
+@router.patch("/featured-plans/{plan_key}", response_model=FeaturedPlanOut)
+def update_featured_plan(
+    plan_key: str,
+    payload: FeaturedPlanUpdate,
+    _: User = Depends(get_current_admin),
+    db: Session = Depends(get_db),
+):
+    plans = {plan.key: plan for plan in ensure_featured_plans(db)}
+    plan = plans.get(plan_key)
+    if plan is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Featured plan not found")
     if payload.name is not None:
         plan.name = payload.name.strip()
     plan.amount_php = payload.amount_php
@@ -1246,7 +1297,8 @@ def approve_featured_request(
             detail="The Stripe payment has not been completed",
         )
 
-    featured_until = payload.featured_until or (utcnow() + timedelta(days=30))
+    default_days = 365 if featured_request.plan_key == "yearly" else 30
+    featured_until = payload.featured_until or (utcnow() + timedelta(days=default_days))
     if featured_until.tzinfo is None:
         featured_until = featured_until.replace(tzinfo=timezone.utc)
     else:

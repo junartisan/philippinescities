@@ -11,10 +11,12 @@ from app.config import settings
 from app.database import get_db
 from app.deps import get_current_active_user
 from app.models import (
+    BillingInterval,
     Business,
     BusinessStatus,
     FeaturedPaymentMethod,
     FeaturedPaymentStatus,
+    FeaturedPlan,
     FeaturedRequest,
     FeaturedRequestStatus,
     User,
@@ -29,6 +31,33 @@ from app.schemas import (
 )
 
 router = APIRouter(prefix="/featured", tags=["Featured listings"])
+
+
+FEATURED_PLAN_DEFAULTS = [
+    {"key": "monthly", "name": "Monthly featured listing", "interval": BillingInterval.monthly, "amount_php": 0},
+]
+
+
+def ensure_featured_plans(db: Session) -> list[FeaturedPlan]:
+    existing = {plan.key: plan for plan in db.scalars(select(FeaturedPlan)).all()}
+    changed = False
+    for item in FEATURED_PLAN_DEFAULTS:
+        plan = existing.get(item["key"])
+        if plan is None:
+            plan = FeaturedPlan(**item, is_active=True)
+            db.add(plan)
+            existing[item["key"]] = plan
+            changed = True
+    if changed:
+        db.commit()
+        for plan in existing.values():
+            db.refresh(plan)
+    return [existing["monthly"]]
+
+
+def active_featured_plans(db: Session) -> list[FeaturedPlan]:
+    plans = ensure_featured_plans(db)
+    return [plan for plan in plans if plan.is_active]
 
 
 def _owned_business(db: Session, business_id: int, user: User) -> Business:
@@ -152,6 +181,7 @@ def featured_status(
         )
     latest = _latest_request(db, business.id)
     pending = _pending_request(db, business.id)
+    plans = active_featured_plans(db)
     return FeaturedStatusOut(
         business_id=business.id,
         is_featured=business.is_featured,
@@ -160,6 +190,7 @@ def featured_status(
         latest_request=latest,
         stripe_enabled=stripe_featured_configured(),
         plan_name=settings.stripe_featured_plan_name,
+        plans=plans,
     )
 
 
@@ -236,10 +267,22 @@ def create_featured_request(
             detail="Featured listing card payments are not configured",
         )
 
+    plan = None
+    if payload.plan_key:
+        plans = ensure_featured_plans(db)
+        plan = next((item for item in plans if item.key == payload.plan_key and item.is_active), None)
+        if plan is None:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid featured plan")
+    else:
+        plans = active_featured_plans(db)
+        plan = plans[0] if plans else None
+
     featured_request = FeaturedRequest(
         business_id=business.id,
         user_id=user.id,
         message=(payload.message or "").strip() or None,
+        plan_key=plan.key if plan else None,
+        amount_php=plan.amount_php if plan else None,
         payment_method=payload.payment_method,
         payment_status=FeaturedPaymentStatus.pending,
         payment_reference=(payload.payment_reference or "").strip() or None,

@@ -280,6 +280,12 @@ export default function AdminFeaturedPage() {
                     </dd>
                   </div>
                   <div>
+                    <dt className="text-slate-400">Plan</dt>
+                    <dd className="mt-0.5 font-medium text-slate-700">
+                      {request.plan_key ? `${request.plan_key}${typeof request.amount_php === "number" ? ` (PHP ${request.amount_php.toLocaleString()})` : ""}` : "Not specified"}
+                    </dd>
+                  </div>
+                  <div>
                     <dt className="text-slate-400">Reference</dt>
                     <dd className="mt-0.5 font-medium text-slate-700">
                       {request.payment_reference || "—"}

@@ -13,7 +13,7 @@ import {
   Spinner,
 } from "@/components/ui";
 import { cn } from "@/lib/utils";
-import type { SiteSettings, SubscriptionPlan } from "@/lib/types";
+import type { FeaturedPlan, SiteSettings, SubscriptionPlan } from "@/lib/types";
 import { AdminPaymentsClient } from "../payments/payments-client";
 
 type Tab = "integrations" | "branding" | "payments" | "plans";
@@ -49,14 +49,17 @@ export function AdminSettingsClient({ initialTab = "integrations" }: { initialTa
   const [notice, setNotice] = useState("");
   const [plans, setPlans] = useState<SubscriptionPlan[]>([]);
   const [plansBusy, setPlansBusy] = useState(false);
+  const [featuredPlans, setFeaturedPlans] = useState<FeaturedPlan[]>([]);
+  const [featuredPlansBusy, setFeaturedPlansBusy] = useState(false);
 
   useEffect(() => {
     let active = true;
     Promise.all([
       api<SiteSettings>("/api/admin/settings"),
       api<SubscriptionPlan[]>("/api/admin/subscription-plans").catch(() => [] as SubscriptionPlan[]),
+      api<FeaturedPlan[]>("/api/admin/featured-plans").catch(() => [] as FeaturedPlan[]),
     ])
-      .then(([data, planData]) => {
+      .then(([data, planData, featuredPlanData]) => {
         if (!active) return;
         setForm({
           google_analytics_id: data.google_analytics_id ?? "",
@@ -66,6 +69,7 @@ export function AdminSettingsClient({ initialTab = "integrations" }: { initialTa
           site_favicon_url: data.site_favicon_url ?? "",
         });
         setPlans(planData);
+        setFeaturedPlans(featuredPlanData);
       })
       .catch((err) => {
         if (active) setError(errorMessage(err));
@@ -166,6 +170,24 @@ export function AdminSettingsClient({ initialTab = "integrations" }: { initialTa
     }
   }
 
+  async function saveFeaturedPlan(plan: FeaturedPlan) {
+    setFeaturedPlansBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const saved = await api<FeaturedPlan>(`/api/admin/featured-plans/${plan.key}`, {
+        method: "PATCH",
+        body: { amount_php: Number(plan.amount_php) || 0, is_active: plan.is_active, name: plan.name },
+      });
+      setFeaturedPlans((prev) => prev.map((p) => (p.key === saved.key ? saved : p)));
+      setNotice(`${saved.name} saved.`);
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setFeaturedPlansBusy(false);
+    }
+  }
+
   return (
     <div className="space-y-6">
       <div>
@@ -227,6 +249,32 @@ export function AdminSettingsClient({ initialTab = "integrations" }: { initialTa
                 </div>
               ))}
               {plans.length === 0 ? <p className="text-sm text-slate-500">No plans found.</p> : null}
+            </div>
+          </div>
+
+          <div className="rounded-2xl border border-stone-200 bg-white p-6 shadow-sm">
+            <h3 className="text-base font-semibold text-slate-900">Featured listing plans</h3>
+            <p className="mt-1 text-sm text-slate-500">Set monthly featured-listing amount (PHP) shown to owners when requesting featured placement.</p>
+            <div className="mt-5 space-y-4">
+              {featuredPlans.map((plan) => (
+                <div key={plan.key} className="grid gap-3 rounded-xl border border-stone-200 p-4 sm:grid-cols-[1fr_180px_120px_auto] sm:items-end">
+                  <Field label="Plan name" htmlFor={`featured-plan-name-${plan.key}`}>
+                    <input id={`featured-plan-name-${plan.key}`} className={inputClass} value={plan.name} onChange={(e)=>setFeaturedPlans((prev)=>prev.map((x)=>x.key===plan.key?{...x,name:e.target.value}:x))} />
+                  </Field>
+                  <Field label="Amount (PHP)" htmlFor={`featured-plan-amount-${plan.key}`} hint={plan.interval}>
+                    <input id={`featured-plan-amount-${plan.key}`} type="number" min={0} className={inputClass} value={plan.amount_php} onChange={(e)=>setFeaturedPlans((prev)=>prev.map((x)=>x.key===plan.key?{...x,amount_php:Number(e.target.value)}:x))} />
+                  </Field>
+                  <label className="flex items-center gap-2 rounded-lg border border-stone-200 px-3 py-2 text-sm text-slate-700">
+                    <input type="checkbox" checked={plan.is_active} onChange={(e)=>setFeaturedPlans((prev)=>prev.map((x)=>x.key===plan.key?{...x,is_active:e.target.checked}:x))} />
+                    Active
+                  </label>
+                  <button type="button" className={buttonClass("primary","sm")} disabled={featuredPlansBusy} onClick={()=>void saveFeaturedPlan(plan)}>
+                    {featuredPlansBusy ? <Spinner className="h-4 w-4" /> : null}
+                    Save
+                  </button>
+                </div>
+              ))}
+              {featuredPlans.length === 0 ? <p className="text-sm text-slate-500">No featured plans found.</p> : null}
             </div>
           </div>
         </div>

@@ -382,6 +382,22 @@ def ensure_schema(engine: Engine) -> None:
                 "ON manual_payments (plan_key)"
             )
 
+    if "featured_requests" in inspector.get_table_names():
+        existing = {column["name"] for column in inspector.get_columns("featured_requests")}
+        with engine.begin() as connection:
+            if "plan_key" not in existing:
+                connection.exec_driver_sql(
+                    "ALTER TABLE featured_requests ADD COLUMN plan_key VARCHAR(50)"
+                )
+            if "amount_php" not in existing:
+                connection.exec_driver_sql(
+                    "ALTER TABLE featured_requests ADD COLUMN amount_php INTEGER"
+                )
+            connection.exec_driver_sql(
+                "CREATE INDEX IF NOT EXISTS ix_featured_requests_plan_key "
+                "ON featured_requests (plan_key)"
+            )
+
     if "blog_contributor_profiles" in inspector.get_table_names():
         existing = {
             column["name"] for column in inspector.get_columns("blog_contributor_profiles")
@@ -426,6 +442,21 @@ def ensure_schema(engine: Engine) -> None:
             )
         connection.exec_driver_sql(
             "CREATE INDEX IF NOT EXISTS ix_subscription_plans_key ON subscription_plans (key)"
+        )
+        if "featured_plans" not in table_names:
+            connection.exec_driver_sql(
+                f"CREATE TABLE IF NOT EXISTS featured_plans ("
+                f"id {id_type}, "
+                "key VARCHAR(50) NOT NULL UNIQUE, "
+                "name VARCHAR(120) NOT NULL, "
+                "interval VARCHAR(20) NOT NULL, "
+                "amount_php INTEGER NOT NULL DEFAULT 0, "
+                "is_active BOOLEAN NOT NULL DEFAULT TRUE, "
+                f"created_at {timestamp_type} NOT NULL, "
+                f"updated_at {timestamp_type} NOT NULL)"
+            )
+        connection.exec_driver_sql(
+            "CREATE INDEX IF NOT EXISTS ix_featured_plans_key ON featured_plans (key)"
         )
         if "user_roles" not in table_names:
             connection.exec_driver_sql(

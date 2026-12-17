@@ -48,6 +48,7 @@ import type {
 
 interface FeaturedForm {
   payment_method: FeaturedPaymentMethod;
+  plan_key: string;
   message: string;
   payment_reference: string;
   payment_notes: string;
@@ -55,6 +56,7 @@ interface FeaturedForm {
 
 const EMPTY_FORM: FeaturedForm = {
   payment_method: "cash",
+  plan_key: "monthly",
   message: "",
   payment_reference: "",
   payment_notes: "",
@@ -75,6 +77,9 @@ export function FeaturedListingPanel() {
   const [submitting, setSubmitting] = useState(false);
   const [checkoutBusy, setCheckoutBusy] = useState(false);
   const [cancelling, setCancelling] = useState(false);
+
+  const plans = (featured?.plans ?? []).filter((plan) => plan.is_active);
+  const selectedPlan = plans.find((plan) => plan.key === form.plan_key) ?? plans[0] ?? null;
 
   const load = useCallback(async () => {
     if (!Number.isFinite(businessId)) {
@@ -123,6 +128,7 @@ export function FeaturedListingPanel() {
     try {
       const payload: FeaturedRequestPayload = {
         payment_method: form.payment_method,
+        plan_key: selectedPlan?.key ?? null,
         message: form.message.trim() || null,
         payment_reference: form.payment_reference.trim() || null,
         payment_notes: form.payment_notes.trim() || null,
@@ -453,6 +459,12 @@ export function FeaturedListingPanel() {
 
             <form onSubmit={submit} className="mt-5 space-y-4">
               <div className="grid gap-4 sm:grid-cols-2">
+                <Field label="Featured plan" htmlFor="featured-plan" hint={selectedPlan ? `Amount: PHP ${selectedPlan.amount_php.toLocaleString()} / ${selectedPlan.interval}` : "Monthly featured plan"}>
+                  <select id="featured-plan" className={selectClass} value={selectedPlan?.key ?? form.plan_key} onChange={(e)=>setForm((p)=>({...p, plan_key:e.target.value}))}>
+                    {plans.length === 0 ? <option value="monthly">Monthly</option> : null}
+                    {plans.map((plan)=>(<option key={plan.key} value={plan.key}>{plan.name} (PHP {plan.amount_php.toLocaleString()} / {plan.interval})</option>))}
+                  </select>
+                </Field>
                 <Field
                   label="Payment method"
                   htmlFor="featured-method"

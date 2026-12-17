@@ -66,8 +66,8 @@ function historyEntries(item: AccountBillingBusiness): PaymentHistoryEntry[] {
     })),
     ...item.featured_requests.map((request: FeaturedRequest) => ({
       key: `featured-${request.id}`,
-      label: "Featured placement",
-      method: FEATURED_PAYMENT_METHOD_LABELS[request.payment_method],
+      label: request.plan_key ? `Featured placement (${request.plan_key})` : "Featured placement",
+      method: `${FEATURED_PAYMENT_METHOD_LABELS[request.payment_method]}${typeof request.amount_php === "number" ? ` · PHP ${request.amount_php.toLocaleString()}` : ""}`,
       status: FEATURED_PAYMENT_STATUS_LABELS[request.payment_status],
       tone: featuredPaymentTone(request.payment_status),
       reference: request.payment_reference,

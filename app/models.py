@@ -796,6 +796,19 @@ class SubscriptionPlan(TimestampMixin, Base):
     is_active: Mapped[bool] = mapped_column(default=True, nullable=False)
 
 
+class FeaturedPlan(TimestampMixin, Base):
+    __tablename__ = "featured_plans"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    key: Mapped[str] = mapped_column(String(50), unique=True, index=True, nullable=False)
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    interval: Mapped[BillingInterval] = mapped_column(
+        enum_column(BillingInterval), nullable=False
+    )
+    amount_php: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    is_active: Mapped[bool] = mapped_column(default=True, nullable=False)
+
+
 class BlogContributorProfile(TimestampMixin, Base):
     __tablename__ = "blog_contributor_profiles"
 
@@ -874,6 +887,8 @@ class FeaturedRequest(TimestampMixin, Base):
         ForeignKey("users.id", ondelete="SET NULL"), index=True
     )
     message: Mapped[str | None] = mapped_column(String(1000))
+    plan_key: Mapped[str | None] = mapped_column(String(50), index=True)
+    amount_php: Mapped[int | None] = mapped_column(Integer)
     payment_method: Mapped[FeaturedPaymentMethod] = mapped_column(
         enum_column(FeaturedPaymentMethod), index=True, nullable=False
     )
