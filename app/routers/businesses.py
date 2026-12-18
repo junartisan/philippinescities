@@ -889,6 +889,8 @@ def send_business_message(
     business = db.get(Business, business_id)
     if business is None or business.status != BusinessStatus.approved:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Approved business not found")
+    if not business.owner_id:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="This listing is not claimed yet")
     if business.owner_id == user.id:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="You cannot message your own listing")
 

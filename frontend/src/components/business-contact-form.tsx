@@ -42,6 +42,17 @@ export function BusinessContactForm({ business }: { business: Business }) {
     return null;
   }
 
+  if (!business.owner) {
+    return (
+      <div className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
+        <h2 className="text-sm font-semibold text-slate-900">Send a message</h2>
+        <p className="mt-2 text-sm text-slate-500">
+          This listing is not claimed yet. Messaging is available once the business owner claims the listing.
+        </p>
+      </div>
+    );
+  }
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!user) return;
