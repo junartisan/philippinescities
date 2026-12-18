@@ -553,11 +553,14 @@ def ensure_schema(engine: Engine) -> None:
                 "CREATE TABLE IF NOT EXISTS service_notifications ("
                 "id VARCHAR(36) PRIMARY KEY, "
                 "user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, "
-                "type VARCHAR(20) NOT NULL, "
+                "type VARCHAR(40) NOT NULL, "
                 "title VARCHAR(200) NOT NULL, "
                 "body TEXT NOT NULL, "
                 "link VARCHAR(500), "
                 "related_booking_id VARCHAR(36), "
+                "related_business_id INTEGER, "
+                "related_article_id INTEGER, "
+                "related_message_id INTEGER, "
                 "is_read BOOLEAN NOT NULL DEFAULT FALSE, "
                 f"created_at {timestamp_type} NOT NULL, "
                 f"updated_at {timestamp_type} NOT NULL)"
@@ -569,4 +572,99 @@ def ensure_schema(engine: Engine) -> None:
         connection.exec_driver_sql(
             "CREATE INDEX IF NOT EXISTS ix_service_notifications_is_read "
             "ON service_notifications (is_read)"
+        )
+        if "service_notifications" in inspector.get_table_names():
+            notification_columns = {
+                column["name"] for column in inspector.get_columns("service_notifications")
+            }
+            if "related_business_id" not in notification_columns:
+                connection.exec_driver_sql(
+                    "ALTER TABLE service_notifications ADD COLUMN related_business_id INTEGER"
+                )
+            if "related_article_id" not in notification_columns:
+                connection.exec_driver_sql(
+                    "ALTER TABLE service_notifications ADD COLUMN related_article_id INTEGER"
+                )
+            if "related_message_id" not in notification_columns:
+                connection.exec_driver_sql(
+                    "ALTER TABLE service_notifications ADD COLUMN related_message_id INTEGER"
+                )
+            # widen type for new notification kinds
+            if engine.dialect.name == "postgresql":
+                connection.exec_driver_sql(
+                    "ALTER TABLE service_notifications ALTER COLUMN type TYPE VARCHAR(40)"
+                )
+
+        table_names = set(inspector.get_table_names())
+        if "business_messages" not in table_names:
+            connection.exec_driver_sql(
+                f"CREATE TABLE IF NOT EXISTS business_messages ("
+                f"id {id_type}, "
+                "business_id INTEGER NOT NULL REFERENCES businesses(id) ON DELETE CASCADE, "
+                "sender_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, "
+                "sender_name VARCHAR(120) NOT NULL, "
+                "sender_email VARCHAR(255) NOT NULL, "
+                "sender_phone VARCHAR(30), "
+                "subject VARCHAR(200) NOT NULL, "
+                "body VARCHAR(4000) NOT NULL, "
+                f"created_at {timestamp_type} NOT NULL, "
+                f"updated_at {timestamp_type} NOT NULL)"
+            )
+        connection.exec_driver_sql(
+            "CREATE INDEX IF NOT EXISTS ix_business_messages_business_id ON business_messages (business_id)"
+        )
+        connection.exec_driver_sql(
+            "CREATE INDEX IF NOT EXISTS ix_business_messages_sender_id ON business_messages (sender_id)"
+        )
+
+        if "business_message_replies" not in table_names:
+            connection.exec_driver_sql(
+                f"CREATE TABLE IF NOT EXISTS business_message_replies ("
+                f"id {id_type}, "
+                "message_id INTEGER NOT NULL REFERENCES business_messages(id) ON DELETE CASCADE, "
+                "user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, "
+                "body VARCHAR(4000) NOT NULL, "
+                f"created_at {timestamp_type} NOT NULL, "
+                f"updated_at {timestamp_type} NOT NULL)"
+            )
+        connection.exec_driver_sql(
+            "CREATE INDEX IF NOT EXISTS ix_business_message_replies_message_id ON business_message_replies (message_id)"
+        )
+        connection.exec_driver_sql(
+            "CREATE INDEX IF NOT EXISTS ix_business_message_replies_user_id ON business_message_replies (user_id)"
+        )
+
+        if "article_event_responses" not in table_names:
+            connection.exec_driver_sql(
+                f"CREATE TABLE IF NOT EXISTS article_event_responses ("
+                f"id {id_type}, "
+                "article_id INTEGER NOT NULL REFERENCES articles(id) ON DELETE CASCADE, "
+                "user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, "
+                "body VARCHAR(2000) NOT NULL, "
+                f"created_at {timestamp_type} NOT NULL, "
+                f"updated_at {timestamp_type} NOT NULL, "
+                "UNIQUE(article_id, user_id))"
+            )
+        connection.exec_driver_sql(
+            "CREATE INDEX IF NOT EXISTS ix_article_event_responses_article_id ON article_event_responses (article_id)"
+        )
+        connection.exec_driver_sql(
+            "CREATE INDEX IF NOT EXISTS ix_article_event_responses_user_id ON article_event_responses (user_id)"
+        )
+
+        if "article_event_response_replies" not in table_names:
+            connection.exec_driver_sql(
+                f"CREATE TABLE IF NOT EXISTS article_event_response_replies ("
+                f"id {id_type}, "
+                "response_id INTEGER NOT NULL REFERENCES article_event_responses(id) ON DELETE CASCADE, "
+                "user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, "
+                "body VARCHAR(2000) NOT NULL, "
+                f"created_at {timestamp_type} NOT NULL, "
+                f"updated_at {timestamp_type} NOT NULL)"
+            )
+        connection.exec_driver_sql(
+            "CREATE INDEX IF NOT EXISTS ix_article_event_response_replies_response_id ON article_event_response_replies (response_id)"
+        )
+        connection.exec_driver_sql(
+            "CREATE INDEX IF NOT EXISTS ix_article_event_response_replies_user_id ON article_event_response_replies (user_id)"
         )

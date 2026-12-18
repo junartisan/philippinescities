@@ -208,6 +208,12 @@ export default function MyListingsPage() {
                     </Link>
                   ) : null}
                   <Link
+                    href={`/dashboard/listings/${business.id}/messages`}
+                    className={buttonClass("secondary", "sm")}
+                  >
+                    Messages
+                  </Link>
+                  <Link
                     href={`/dashboard/listings/${business.id}/edit`}
                     className={buttonClass("secondary", "sm")}
                   >

@@ -34,6 +34,7 @@ from app.routers import (
     contributors,
     featured,
     invitations,
+    notifications,
     redirects,
     reviews,
     services,
@@ -197,6 +198,7 @@ for router in (
     services,
     service_admin,
     site_settings,
+    notifications,
     admin,
 ):
     app.include_router(router.router, prefix=settings.api_prefix)

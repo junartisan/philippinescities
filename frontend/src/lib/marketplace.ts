@@ -20,7 +20,13 @@ export type BookingStatus = "REQUESTED" | "CONFIRMED" | "COMPLETED" | "CANCELLED
 export type NotificationType =
   | "BOOKING_REQUESTED"
   | "BOOKING_STATUS"
-  | "ADMIN_MESSAGE";
+  | "ADMIN_MESSAGE"
+  | "CLAIM_SUBMITTED"
+  | "CLAIM_STATUS"
+  | "REVIEW_RECEIVED"
+  | "BUSINESS_MESSAGE"
+  | "BUSINESS_MESSAGE_REPLY"
+  | "ARTICLE_EVENT_RESPONSE";
 
 export interface AttributeSpec {
   type?: "object" | "array" | "string" | "number" | "integer" | "boolean";
@@ -276,6 +282,12 @@ export const notificationTypeLabels: Record<NotificationType, string> = {
   BOOKING_REQUESTED: "Booking request",
   BOOKING_STATUS: "Booking update",
   ADMIN_MESSAGE: "Admin message",
+  CLAIM_SUBMITTED: "Claim submitted",
+  CLAIM_STATUS: "Claim update",
+  REVIEW_RECEIVED: "New review",
+  BUSINESS_MESSAGE: "Business message",
+  BUSINESS_MESSAGE_REPLY: "Message reply",
+  ARTICLE_EVENT_RESPONSE: "Event response",
 };
 
 export function formatPrice(card: Pick<ServiceCard, "base_price_php" | "pricing_model">): string {

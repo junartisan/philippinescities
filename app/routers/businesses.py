@@ -15,6 +15,8 @@ from app.email import send_business_invitation_email
 from app.models import (
     Business,
     BusinessInvitation,
+    BusinessMessage,
+    BusinessMessageReply,
     BusinessPhoto,
     BusinessInvitationStatus,
     BusinessStatus,
@@ -29,6 +31,8 @@ from app.models import (
     UserRole,
     utcnow,
 )
+from app.notifications import business_recipient_ids, notify_users
+from app.service_models import NotificationType
 from app.permissions import (
     business_access_role,
     can_change_parent,
@@ -43,6 +47,10 @@ from app.schemas import (
     BusinessInvitationCreate,
     BusinessInvitationOut,
     BusinessList,
+    BusinessMessageCreate,
+    BusinessMessageOut,
+    BusinessMessageReplyCreate,
+    BusinessMessageReplyOut,
     BusinessOut,
     BusinessPhotoOut,
     BusinessPhotoUpdate,
@@ -869,3 +877,106 @@ def delete_business(
     db.delete(business)
     db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post("/{business_id}/messages", response_model=BusinessMessageOut, status_code=status.HTTP_201_CREATED)
+def send_business_message(
+    business_id: int,
+    payload: BusinessMessageCreate,
+    user: User = Depends(get_current_active_user),
+    db: Session = Depends(get_db),
+):
+    business = db.get(Business, business_id)
+    if business is None or business.status != BusinessStatus.approved:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Approved business not found")
+    if business.owner_id == user.id:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="You cannot message your own listing")
+
+    message = BusinessMessage(
+        business_id=business.id,
+        sender_id=user.id,
+        sender_name=payload.sender_name.strip(),
+        sender_email=str(payload.sender_email).lower().strip(),
+        sender_phone=payload.sender_phone,
+        subject=payload.subject.strip(),
+        body=payload.body.strip(),
+    )
+    db.add(message)
+    db.flush()
+    recipients = business_recipient_ids(db, business)
+    notify_users(
+        db,
+        recipients,
+        type=NotificationType.business_message,
+        title=f"New message for {business.name}",
+        body=f"{message.sender_name}: {message.subject}",
+        link=f"/dashboard/listings/{business.id}/messages",
+        related_business_id=business.id,
+        related_message_id=message.id,
+        email=True,
+        exclude_user_ids={user.id},
+    )
+    db.commit()
+    db.refresh(message)
+    return message
+
+
+@router.get("/{business_id}/messages", response_model=list[BusinessMessageOut])
+def list_business_messages(
+    business_id: int,
+    user: User = Depends(get_current_active_user),
+    db: Session = Depends(get_db),
+):
+    business = db.get(Business, business_id)
+    if business is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Business not found")
+    role = business_access_role(db, user, business)
+    if role is None and not has_role(user, UserRole.admin):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not allowed")
+    return list(
+        db.scalars(
+            select(BusinessMessage)
+            .options(joinedload(BusinessMessage.replies).joinedload(BusinessMessageReply.user))
+            .where(BusinessMessage.business_id == business_id)
+            .order_by(BusinessMessage.created_at.desc())
+        ).unique()
+    )
+
+
+@router.post("/{business_id}/messages/{message_id}/reply", response_model=BusinessMessageReplyOut, status_code=status.HTTP_201_CREATED)
+def reply_business_message(
+    business_id: int,
+    message_id: int,
+    payload: BusinessMessageReplyCreate,
+    user: User = Depends(get_current_active_user),
+    db: Session = Depends(get_db),
+):
+    business = db.get(Business, business_id)
+    if business is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Business not found")
+    role = business_access_role(db, user, business)
+    if role is None and not has_role(user, UserRole.admin):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not allowed")
+    message = db.get(BusinessMessage, message_id)
+    if message is None or message.business_id != business_id:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Message not found")
+    reply = BusinessMessageReply(message_id=message.id, user_id=user.id, body=payload.body.strip())
+    db.add(reply)
+    db.flush()
+    notify_users(
+        db,
+        [message.sender_id],
+        type=NotificationType.business_message_reply,
+        title=f"Reply from {business.name}",
+        body=payload.body.strip()[:180],
+        link=f"/businesses/{business.slug}",
+        related_business_id=business.id,
+        related_message_id=message.id,
+        email=True,
+        exclude_user_ids={user.id},
+    )
+    db.commit()
+    db.refresh(reply)
+    # load user for response
+    reply = db.scalar(select(BusinessMessageReply).options(joinedload(BusinessMessageReply.user)).where(BusinessMessageReply.id == reply.id))
+    return reply

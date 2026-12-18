@@ -5,6 +5,8 @@ from sqlalchemy.orm import Session, joinedload
 from app.database import get_db
 from app.deps import get_current_active_user
 from app.models import Business, BusinessStatus, Review, User, UserRole
+from app.notifications import business_recipient_ids, notify_users
+from app.service_models import NotificationType
 from app.roles import has_any_role
 from app.schemas import ReviewCreate, ReviewOut, ReviewUpdate
 
@@ -77,6 +79,19 @@ def create_review(
         comment=payload.comment,
     )
     db.add(review)
+    db.flush()
+    recipients = business_recipient_ids(db, business)
+    notify_users(
+        db,
+        recipients,
+        type=NotificationType.review_received,
+        title=f"New review for {business.name}",
+        body=f"{user.full_name} left a {payload.rating}-star review.",
+        link=f"/businesses/{business.slug}#reviews",
+        related_business_id=business.id,
+        email=True,
+        exclude_user_ids={user.id},
+    )
     db.commit()
     return _load_review(db, review.id)
 
@@ -106,6 +121,19 @@ def update_review(
     for field, value in data.items():
         setattr(review, field, value)
     db.add(review)
+    db.flush()
+    recipients = business_recipient_ids(db, business)
+    notify_users(
+        db,
+        recipients,
+        type=NotificationType.review_received,
+        title=f"New review for {business.name}",
+        body=f"{user.full_name} left a {payload.rating}-star review.",
+        link=f"/businesses/{business.slug}#reviews",
+        related_business_id=business.id,
+        email=True,
+        exclude_user_ids={user.id},
+    )
     db.commit()
     return _load_review(db, review.id)
 

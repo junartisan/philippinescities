@@ -79,6 +79,12 @@ class NotificationType(str, enum.Enum):
     booking_requested = "BOOKING_REQUESTED"
     booking_status = "BOOKING_STATUS"
     admin_message = "ADMIN_MESSAGE"
+    claim_submitted = "CLAIM_SUBMITTED"
+    claim_status = "CLAIM_STATUS"
+    review_received = "REVIEW_RECEIVED"
+    business_message = "BUSINESS_MESSAGE"
+    business_message_reply = "BUSINESS_MESSAGE_REPLY"
+    article_event_response = "ARTICLE_EVENT_RESPONSE"
 
 
 class LocationPSGC(TimestampMixin, Base):
@@ -286,12 +292,17 @@ class ServiceNotification(TimestampMixin, Base):
         ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
     )
     type: Mapped[NotificationType] = mapped_column(
-        enum_column(NotificationType), index=True, nullable=False
+        enum_column(NotificationType, length=40),
+        index=True,
+        nullable=False,
     )
     title: Mapped[str] = mapped_column(String(200), nullable=False)
     body: Mapped[str] = mapped_column(Text, nullable=False)
     link: Mapped[str | None] = mapped_column(String(500))
     related_booking_id: Mapped[str | None] = mapped_column(String(36))
+    related_business_id: Mapped[int | None] = mapped_column(Integer, index=True)
+    related_article_id: Mapped[int | None] = mapped_column(Integer, index=True)
+    related_message_id: Mapped[int | None] = mapped_column(Integer, index=True)
     is_read: Mapped[bool] = mapped_column(
         Boolean, default=False, index=True, nullable=False
     )

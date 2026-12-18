@@ -29,11 +29,11 @@ def utcnow() -> datetime:
     return datetime.now(timezone.utc)
 
 
-def enum_column(enum_cls: type[enum.Enum]) -> Enum:
+def enum_column(enum_cls: type[enum.Enum], length: int = 20) -> Enum:
     return Enum(
         enum_cls,
         native_enum=False,
-        length=20,
+        length=length,
         values_callable=lambda members: [member.value for member in members],
     )
 
@@ -773,6 +773,93 @@ class CityPostComment(TimestampMixin, Base):
 
     city_post: Mapped[CityPost] = relationship(back_populates="comments")
     user: Mapped[User] = relationship(back_populates="city_post_comments")
+
+
+class BusinessMessage(TimestampMixin, Base):
+    __tablename__ = "business_messages"
+    __table_args__ = (
+        Index("ix_business_messages_business_created", "business_id", "created_at"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    business_id: Mapped[int] = mapped_column(
+        ForeignKey("businesses.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    sender_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    sender_name: Mapped[str] = mapped_column(String(120), nullable=False)
+    sender_email: Mapped[str] = mapped_column(String(255), nullable=False)
+    sender_phone: Mapped[str | None] = mapped_column(String(30))
+    subject: Mapped[str] = mapped_column(String(200), nullable=False)
+    body: Mapped[str] = mapped_column(String(4000), nullable=False)
+
+    business: Mapped[Business] = relationship()
+    sender: Mapped[User] = relationship(foreign_keys=[sender_id])
+    replies: Mapped[list["BusinessMessageReply"]] = relationship(
+        back_populates="message", cascade="all, delete-orphan", order_by="BusinessMessageReply.created_at"
+    )
+
+
+class ArticleEventResponse(TimestampMixin, Base):
+    __tablename__ = "article_event_responses"
+    __table_args__ = (
+        UniqueConstraint("article_id", "user_id", name="uq_article_event_response_user"),
+        Index("ix_article_event_responses_article_created", "article_id", "created_at"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    article_id: Mapped[int] = mapped_column(
+        ForeignKey("articles.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    body: Mapped[str] = mapped_column(String(2000), nullable=False)
+
+    article: Mapped[Article] = relationship()
+    user: Mapped[User] = relationship()
+    replies: Mapped[list["ArticleEventResponseReply"]] = relationship(
+        back_populates="response", cascade="all, delete-orphan", order_by="ArticleEventResponseReply.created_at"
+    )
+
+
+class BusinessMessageReply(TimestampMixin, Base):
+    __tablename__ = "business_message_replies"
+    __table_args__ = (
+        Index("ix_business_message_replies_message_created", "message_id", "created_at"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    message_id: Mapped[int] = mapped_column(
+        ForeignKey("business_messages.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    body: Mapped[str] = mapped_column(String(4000), nullable=False)
+
+    message: Mapped[BusinessMessage] = relationship(back_populates="replies")
+    user: Mapped[User] = relationship()
+
+
+class ArticleEventResponseReply(TimestampMixin, Base):
+    __tablename__ = "article_event_response_replies"
+    __table_args__ = (
+        Index("ix_article_event_response_replies_response_created", "response_id", "created_at"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    response_id: Mapped[int] = mapped_column(
+        ForeignKey("article_event_responses.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    body: Mapped[str] = mapped_column(String(2000), nullable=False)
+
+    response: Mapped[ArticleEventResponse] = relationship(back_populates="replies")
+    user: Mapped[User] = relationship()
 
 
 

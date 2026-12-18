@@ -5,6 +5,8 @@ from sqlalchemy.orm import Session, joinedload
 from app.database import get_db
 from app.deps import get_current_active_user
 from app.models import Business, BusinessStatus, Claim, ClaimStatus, User, UserRole
+from app.notifications import admin_recipient_ids, business_recipient_ids, notify_users
+from app.service_models import NotificationType
 from app.roles import has_role
 from app.schemas import ClaimCreate, ClaimOut
 
@@ -57,6 +59,20 @@ def create_claim(
         message=payload.message,
     )
     db.add(claim)
+    db.flush()
+    recipients = business_recipient_ids(db, business)
+    recipients.extend(admin_recipient_ids(db))
+    notify_users(
+        db,
+        recipients,
+        type=NotificationType.claim_submitted,
+        title="New ownership claim",
+        body=f"{user.full_name} submitted a claim for {business.name}.",
+        link="/admin/claims",
+        related_business_id=business.id,
+        email=True,
+        exclude_user_ids={user.id},
+    )
     db.commit()
     return _load_claim(db, claim.id)
 

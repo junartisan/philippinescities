@@ -44,6 +44,8 @@ from app.models import (
     utcnow,
 )
 from app.queries import business_query, paginate_businesses, serialize_business
+from app.notifications import business_recipient_ids, notify_users
+from app.service_models import NotificationType
 from app.roles import effective_roles, has_role, set_roles
 from app.schemas import (
     AdminReviewOut,
@@ -1863,6 +1865,11 @@ def approve_claim(
     claim.reviewed_by_id = admin.id
     claim.reviewed_at = reviewed_at
 
+    other_pending = list(db.scalars(select(Claim).where(
+            Claim.business_id == claim.business_id,
+            Claim.id != claim.id,
+            Claim.status == ClaimStatus.pending,
+        )))
     db.execute(
         update(Claim)
         .where(
@@ -1878,6 +1885,28 @@ def approve_claim(
         )
     )
     db.add(claim)
+    db.flush()
+    notify_users(
+        db,
+        [claim.user_id],
+        type=NotificationType.claim_status,
+        title="Claim approved",
+        body=f"Your claim for {claim.business.name} was approved.",
+        link=f"/businesses/{claim.business.slug}",
+        related_business_id=claim.business_id,
+        email=True,
+    )
+    for other in other_pending:
+        notify_users(
+            db,
+            [other.user_id],
+            type=NotificationType.claim_status,
+            title="Claim update",
+            body=f"Your claim for {claim.business.name} was not approved because the listing was claimed by another user.",
+            link=f"/businesses/{claim.business.slug}",
+            related_business_id=claim.business_id,
+            email=True,
+        )
     db.commit()
     return _load_claim(db, claim.id)
 
@@ -1902,6 +1931,17 @@ def reject_claim(
     claim.reviewed_by_id = admin.id
     claim.reviewed_at = utcnow()
     db.add(claim)
+    db.flush()
+    notify_users(
+        db,
+        [claim.user_id],
+        type=NotificationType.claim_status,
+        title="Claim update",
+        body=f"Your claim for {claim.business.name} was not approved." + (f" Note: {payload.admin_notes}" if payload.admin_notes else ""),
+        link=f"/businesses/{claim.business.slug}",
+        related_business_id=claim.business_id,
+        email=True,
+    )
     db.commit()
     return _load_claim(db, claim.id)
 

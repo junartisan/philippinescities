@@ -315,6 +315,9 @@ class NotificationOut(ServiceORMModel):
     body: str
     link: str | None
     related_booking_id: str | None
+    related_business_id: int | None = None
+    related_article_id: int | None = None
+    related_message_id: int | None = None
     is_read: bool
     created_at: datetime
 

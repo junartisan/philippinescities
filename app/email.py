@@ -136,3 +136,35 @@ def send_business_invitation_email(
     </div>
     """
     return send_email(to_email, subject, text_body, html_body)
+
+def send_notification_email(
+    to_email: str,
+    full_name: str | None,
+    subject: str,
+    message: str,
+    link: str | None = None,
+) -> bool:
+    greeting = (full_name or "").strip() or "there"
+    action_url = f"{settings.frontend_url.rstrip('/')}{link}" if link and link.startswith("/") else link
+    text_body = (
+        f"Hi {greeting},\n\n"
+        f"{message}\n\n"
+        + (f"Open: {action_url}\n\n" if action_url else "")
+        + "You can also view this in your Philippines Cities notifications.\n"
+    )
+    html_action = (
+        f"""<p><a href="{action_url}" style="display:inline-block;padding:10px 16px;background:#059669;color:#fff;text-decoration:none;border-radius:999px">View details</a></p>
+      <p>If the button does not work, copy this link into your browser:</p>
+      <p><a href="{action_url}">{action_url}</a></p>"""
+        if action_url
+        else ""
+    )
+    html_body = f"""
+    <div style="font-family:Arial,sans-serif;line-height:1.6;color:#0f172a">
+      <h2 style="margin-bottom:8px">{subject}</h2>
+      <p>Hi {greeting},</p>
+      <p>{message}</p>
+      {html_action}
+    </div>
+    """
+    return send_email(to_email, subject, text_body, html_body)

@@ -69,7 +69,7 @@ export function SiteHeader() {
   useEffect(() => {
     if (!user) return;
     let active = true;
-    void api<{ count: number }>("/api/v1/notifications/unread-count")
+    void api<{ count: number }>("/api/notifications/unread-count")
       .then((data) => {
         if (active) setUnreadCount(data.count);
       })

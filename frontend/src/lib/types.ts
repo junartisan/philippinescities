@@ -233,6 +233,47 @@ export interface Review {
   updated_at: string;
 }
 
+export interface BusinessMessageReply {
+  id: number;
+  message_id: number;
+  user_id: number;
+  body: string;
+  user: UserPublic;
+  created_at: string;
+}
+
+export interface BusinessMessage {
+  id: number;
+  business_id: number;
+  sender_id: number;
+  sender_name: string;
+  sender_email: string;
+  sender_phone: string | null;
+  subject: string;
+  body: string;
+  created_at: string;
+  replies: BusinessMessageReply[];
+}
+
+export interface ArticleEventResponseReply {
+  id: number;
+  response_id: number;
+  user_id: number;
+  body: string;
+  user: UserPublic;
+  created_at: string;
+}
+
+export interface ArticleEventResponse {
+  id: number;
+  article_id: number;
+  user_id: number;
+  body: string;
+  user: UserPublic;
+  created_at: string;
+  replies: ArticleEventResponseReply[];
+}
+
 export interface AdminReview extends Review {
   business: BusinessBrief;
 }
@@ -269,6 +310,7 @@ export interface ArticleBusiness extends BusinessBrief {
   logo_url: string | null;
   category: Category;
   city: City;
+  my_role?: string | null;
 }
 
 export interface Article {

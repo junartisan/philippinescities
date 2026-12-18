@@ -32,6 +32,7 @@ import { BusinessArticles } from "@/components/business-articles";
 import { BusinessCard } from "@/components/business-card";
 import { BusinessPhotoGallery } from "@/components/business-photo-gallery";
 import { BusinessVerificationBox } from "@/components/business-verification-box";
+import { BusinessContactForm } from "@/components/business-contact-form";
 import { ClaimBox } from "@/components/claim-box";
 import { ReviewSection } from "@/components/review-section";
 import {
@@ -688,6 +689,10 @@ export default function BusinessDetailPage({
               ) : null}
             </div>
           </div>
+
+          {business.status === "approved" ? (
+            <BusinessContactForm business={business} />
+          ) : null}
 
           {business.status === "approved" ? (
             <ClaimBox business={business} />

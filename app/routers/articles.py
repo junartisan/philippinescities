@@ -10,6 +10,8 @@ from app.deps import get_current_active_user
 from app.models import (
     Article,
     ArticleAccessOverride,
+    ArticleEventResponse,
+    ArticleEventResponseReply,
     ArticleType,
     Business,
     BusinessStatus,
@@ -17,8 +19,20 @@ from app.models import (
     UserRole,
     utcnow,
 )
+from app.notifications import business_recipient_ids, notify_users
+from app.service_models import NotificationType
+from app.permissions import business_access_role
 from app.roles import has_any_role, has_role
-from app.schemas import ArticleCreate, ArticleList, ArticleOut, ArticleUpdate
+from app.schemas import (
+    ArticleCreate,
+    ArticleEventResponseCreate,
+    ArticleEventResponseOut,
+    ArticleEventResponseReplyCreate,
+    ArticleEventResponseReplyOut,
+    ArticleList,
+    ArticleOut,
+    ArticleUpdate,
+)
 from app.utils import unique_slug
 
 router = APIRouter(tags=["Articles"])
@@ -339,3 +353,104 @@ def delete_article(
     db.delete(article)
     db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+def _load_event_response(db: Session, response_id: int) -> ArticleEventResponseOut:
+    row = db.scalar(
+        select(ArticleEventResponse)
+        .options(joinedload(ArticleEventResponse.user), joinedload(ArticleEventResponse.replies).joinedload(ArticleEventResponseReply.user))
+        .where(ArticleEventResponse.id == response_id)
+    )
+    if row is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Response not found")
+    return row
+
+
+@router.get("/articles/{article_id}/responses", response_model=list[ArticleEventResponseOut])
+def list_article_responses(article_id: int, db: Session = Depends(get_db)):
+    article = db.get(Article, article_id)
+    if article is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Article not found")
+    return list(
+        db.scalars(
+            select(ArticleEventResponse)
+            .options(joinedload(ArticleEventResponse.user), joinedload(ArticleEventResponse.replies).joinedload(ArticleEventResponseReply.user))
+            .where(ArticleEventResponse.article_id == article_id)
+            .order_by(ArticleEventResponse.created_at.desc())
+        ).unique()
+    )
+
+
+@router.post("/articles/{article_id}/responses", response_model=ArticleEventResponseOut, status_code=status.HTTP_201_CREATED)
+def create_article_response(
+    article_id: int,
+    payload: ArticleEventResponseCreate,
+    user: User = Depends(get_current_active_user),
+    db: Session = Depends(get_db),
+):
+    article = db.scalar(_article_query().where(Article.id == article_id))
+    if article is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Article not found")
+    if article.article_type != ArticleType.event:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Responses are only supported for event updates")
+    existing = db.scalar(select(ArticleEventResponse).where(ArticleEventResponse.article_id == article_id, ArticleEventResponse.user_id == user.id))
+    if existing is not None:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="You already responded to this event")
+    response = ArticleEventResponse(article_id=article_id, user_id=user.id, body=payload.body.strip())
+    db.add(response)
+    db.flush()
+    recipients = business_recipient_ids(db, article.business)
+    notify_users(
+        db,
+        recipients,
+        type=NotificationType.article_event_response,
+        title=f"New event response: {article.title}",
+        body=f"{user.full_name} responded to your event update.",
+        link=f"/articles/{article.slug}#responses",
+        related_business_id=article.business_id,
+        related_article_id=article.id,
+        email=True,
+        exclude_user_ids={user.id},
+    )
+    db.commit()
+    return _load_event_response(db, response.id)
+
+
+@router.post("/articles/{article_id}/responses/{response_id}/reply", response_model=ArticleEventResponseReplyOut, status_code=status.HTTP_201_CREATED)
+def reply_article_response(
+    article_id: int,
+    response_id: int,
+    payload: ArticleEventResponseReplyCreate,
+    user: User = Depends(get_current_active_user),
+    db: Session = Depends(get_db),
+):
+    article = db.scalar(_article_query().where(Article.id == article_id))
+    if article is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Article not found")
+    if article.article_type != ArticleType.event:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Replies are only supported for event updates")
+    response = db.get(ArticleEventResponse, response_id)
+    if response is None or response.article_id != article_id:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Response not found")
+    role = business_access_role(db, user, article.business)
+    if role is None and not _is_content_editor(user):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Only the listing team can reply")
+    reply = ArticleEventResponseReply(response_id=response.id, user_id=user.id, body=payload.body.strip())
+    db.add(reply)
+    db.flush()
+    notify_users(
+        db,
+        [response.user_id],
+        type=NotificationType.article_event_response,
+        title=f"Reply to your event response",
+        body=f"{article.business.name} replied to your response on “{article.title}”.",
+        link=f"/articles/{article.slug}#responses",
+        related_business_id=article.business_id,
+        related_article_id=article.id,
+        email=True,
+        exclude_user_ids={user.id},
+    )
+    db.commit()
+    db.refresh(reply)
+    reply = db.scalar(select(ArticleEventResponseReply).options(joinedload(ArticleEventResponseReply.user)).where(ArticleEventResponseReply.id == reply.id))
+    return reply

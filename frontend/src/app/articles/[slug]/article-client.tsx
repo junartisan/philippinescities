@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
   CalendarDays,
@@ -13,6 +13,7 @@ import {
   UserRound,
 } from "lucide-react";
 import { api, errorMessage } from "@/lib/api";
+import { formatDateTime } from "@/lib/utils";
 import { AdSlot } from "@/components/adsense";
 import { useAuth } from "@/components/auth-provider";
 import { hasAnyRole } from "@/lib/roles";
@@ -27,8 +28,8 @@ import {
   PageLoader,
 } from "@/components/ui";
 import { ARTICLE_TYPE_LABELS, articleTypeTone } from "@/lib/articles";
-import { formatDate, formatDateTime } from "@/lib/utils";
-import type { Article } from "@/lib/types";
+import { formatDate } from "@/lib/utils";
+import type { Article, ArticleEventResponse } from "@/lib/types";
 
 type ArticleClientProps = {
   initialArticle?: Article;
@@ -44,11 +45,31 @@ export default function ArticleDetailPage({
   const [article, setArticle] = useState<Article | null>(initialArticle ?? null);
   const [loading, setLoading] = useState(!initialArticle);
   const [error, setError] = useState("");
+  const [responses, setResponses] = useState<ArticleEventResponse[]>([]);
+  const [responsesLoading, setResponsesLoading] = useState(false);
+  const [responseBody, setResponseBody] = useState("");
+  const [responseError, setResponseError] = useState("");
+  const [responseSending, setResponseSending] = useState(false);
+  const [replyBody, setReplyBody] = useState<Record<number, string>>({});
+  const [replySending, setReplySending] = useState<number | null>(null);
+
+  const loadResponses = useCallback(async (articleId: number) => {
+    setResponsesLoading(true);
+    try {
+      const data = await api<ArticleEventResponse[]>(`/api/articles/${articleId}/responses`);
+      setResponses(data);
+    } catch {
+      setResponses([]);
+    } finally {
+      setResponsesLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
     if (!slug) return;
     if (hasInitial.current) {
       hasInitial.current = false;
+      if (initialArticle?.article_type === "event") void loadResponses(initialArticle.id);
       return;
     }
     let active = true;
@@ -58,6 +79,7 @@ export default function ArticleDetailPage({
         if (active) {
           setArticle(data);
           setError("");
+          if (data.article_type === "event") void loadResponses(data.id);
         }
       })
       .catch((err) => {
@@ -69,7 +91,7 @@ export default function ArticleDetailPage({
     return () => {
       active = false;
     };
-  }, [slug]);
+  }, [slug, loadResponses, initialArticle]);
 
   if (loading) return <PageLoader label="Loading update…" />;
 
@@ -96,7 +118,46 @@ export default function ArticleDetailPage({
   const canEdit =
     hasAnyRole(user, ["admin", "editor", "supervisor"]) ||
     article.author?.id === user?.id;
+  const canReplyToResponses =
+    hasAnyRole(user, ["admin", "editor", "supervisor"]) ||
+    article.business.my_role === "owner" ||
+    article.business.my_role === "corporate_admin" ||
+    article.business.my_role === "branch_manager" ||
+    article.business.my_role === "staff";
   const editHref = `/dashboard/listings/${article.business_id}/articles?edit=${article.id}`;
+
+  async function submitResponse() {
+    if (!article) return;
+    const body = responseBody.trim();
+    if (!body) return;
+    setResponseSending(true);
+    setResponseError("");
+    try {
+      await api(`/api/articles/${article.id}/responses`, { method: "POST", body: { body } });
+      setResponseBody("");
+      await loadResponses(article.id);
+    } catch (err) {
+      setResponseError(errorMessage(err));
+    } finally {
+      setResponseSending(false);
+    }
+  }
+
+  async function submitReply(responseId: number) {
+    if (!article) return;
+    const body = (replyBody[responseId] || "").trim();
+    if (!body) return;
+    setReplySending(responseId);
+    try {
+      await api(`/api/articles/${article.id}/responses/${responseId}/reply`, { method: "POST", body: { body } });
+      setReplyBody((p) => ({ ...p, [responseId]: "" }));
+      await loadResponses(article.id);
+    } catch (err) {
+      setResponseError(errorMessage(err));
+    } finally {
+      setReplySending(null);
+    }
+  }
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8">
@@ -184,6 +245,82 @@ export default function ArticleDetailPage({
               heading="Share this update"
             />
           </div>
+
+          {article.article_type === "event" ? (
+            <section id="responses" className="mt-6 rounded-3xl border border-stone-200 bg-white p-6 shadow-sm sm:p-8">
+              <h2 className="text-lg font-semibold text-slate-900">Event responses</h2>
+              <p className="mt-1 text-sm text-slate-500">
+                Respond to this event post. The business owner and team will be notified.
+              </p>
+
+              {user ? (
+                <div className="mt-4">
+                  <textarea
+                    value={responseBody}
+                    onChange={(e) => setResponseBody(e.target.value)}
+                    className="min-h-[100px] w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm text-slate-800 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
+                    placeholder="Write your response / RSVP message..."
+                    maxLength={2000}
+                  />
+                  {responseError ? <p className="mt-2 text-sm text-rose-600">{responseError}</p> : null}
+                  <div className="mt-2 flex justify-end">
+                    <button type="button" onClick={() => void submitResponse()} disabled={responseSending || !responseBody.trim()} className={buttonClass("primary", "sm")}>
+                      {responseSending ? "Sending…" : "Send response"}
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <p className="mt-4 text-sm text-slate-500">
+                  <Link href={`/login?next=${encodeURIComponent(`/articles/${article.slug}`)}`} className="font-medium text-emerald-700 hover:text-emerald-800">Log in</Link> to respond.
+                </p>
+              )}
+
+              <div className="mt-6 space-y-4">
+                {responsesLoading ? <p className="text-sm text-slate-500">Loading responses…</p> : null}
+                {!responsesLoading && responses.length === 0 ? (
+                  <p className="text-sm text-slate-500">No responses yet.</p>
+                ) : null}
+                {responses.map((response) => (
+                  <div key={response.id} className="rounded-2xl border border-stone-200 p-4">
+                    <div className="flex items-center justify-between gap-3">
+                      <p className="text-sm font-medium text-slate-900">{response.user.full_name}</p>
+                      <p className="text-xs text-slate-400">{formatDateTime(response.created_at)}</p>
+                    </div>
+                    <p className="mt-2 whitespace-pre-line text-sm leading-6 text-slate-700">{response.body}</p>
+                    {response.replies.length > 0 ? (
+                      <div className="mt-3 space-y-2 border-l-2 border-emerald-100 pl-3">
+                        {response.replies.map((reply) => (
+                          <div key={reply.id} className="rounded-lg bg-stone-50 px-3 py-2">
+                            <div className="flex items-center justify-between gap-3">
+                              <p className="text-xs font-semibold text-slate-700">{reply.user.full_name}</p>
+                              <p className="text-xs text-slate-400">{formatDateTime(reply.created_at)}</p>
+                            </div>
+                            <p className="mt-1 whitespace-pre-line text-sm text-slate-600">{reply.body}</p>
+                          </div>
+                        ))}
+                      </div>
+                    ) : null}
+                    {canReplyToResponses ? (
+                      <div className="mt-3">
+                        <textarea
+                          value={replyBody[response.id] || ""}
+                          onChange={(e) => setReplyBody((p) => ({ ...p, [response.id]: e.target.value }))}
+                          className="min-h-[72px] w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm text-slate-800 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
+                          placeholder="Reply as business team..."
+                          maxLength={2000}
+                        />
+                        <div className="mt-2 flex justify-end">
+                          <button type="button" onClick={() => void submitReply(response.id)} disabled={replySending === response.id || !(replyBody[response.id] || "").trim()} className={buttonClass("secondary", "sm")}>
+                            {replySending === response.id ? "Sending…" : "Reply"}
+                          </button>
+                        </div>
+                      </div>
+                    ) : null}
+                  </div>
+                ))}
+              </div>
+            </section>
+          ) : null}
         </article>
 
         <aside className="space-y-4 lg:sticky lg:top-24 lg:self-start">

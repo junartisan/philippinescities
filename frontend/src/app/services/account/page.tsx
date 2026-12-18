@@ -47,7 +47,7 @@ function AccountContent() {
       api<UnifiedProfile>("/api/v1/profile"),
       api<MarketplaceLocation[]>("/api/v1/locations/cities?limit=100", { auth: false }),
       api<ServiceCategory[]>("/api/v1/catalog", { auth: false }),
-      api<{ count: number }>("/api/v1/notifications/unread-count"),
+      api<{ count: number }>("/api/notifications/unread-count"),
     ])
       .then(([profileData, cityData, catalogData, unreadData]) => {
         if (cancelled) return;

@@ -14,8 +14,9 @@ import { cn, formatDateTime } from "@/lib/utils";
 
 function typeTone(type: NotificationType) {
   if (type === "ADMIN_MESSAGE") return "amber" as const;
-  if (type === "BOOKING_REQUESTED") return "emerald" as const;
-  return "sky" as const;
+  if (type === "BOOKING_REQUESTED" || type === "CLAIM_SUBMITTED" || type === "BUSINESS_MESSAGE") return "emerald" as const;
+  if (type === "REVIEW_RECEIVED" || type === "ARTICLE_EVENT_RESPONSE") return "sky" as const;
+  return "stone" as const;
 }
 
 export function NotificationsPanel({
@@ -30,7 +31,7 @@ export function NotificationsPanel({
 
   const load = useCallback(async () => {
     const data = await api<ServiceNotification[]>(
-      "/api/v1/notifications?limit=100",
+      "/api/notifications?limit=100",
     );
     setItems(data);
     onUnreadChange?.(data.filter((item) => !item.is_read).length);
@@ -58,7 +59,7 @@ export function NotificationsPanel({
     setBusy(true);
     setError("");
     try {
-      await api(`/api/v1/notifications/${item.id}/read`, { method: "POST" });
+      await api(`/api/notifications/${item.id}/read`, { method: "POST" });
       await load();
     } catch (err) {
       setError(errorMessage(err));
@@ -71,7 +72,7 @@ export function NotificationsPanel({
     setBusy(true);
     setError("");
     try {
-      await api("/api/v1/notifications/read-all", { method: "POST" });
+      await api("/api/notifications/read-all", { method: "POST" });
       await load();
     } catch (err) {
       setError(errorMessage(err));
@@ -92,7 +93,7 @@ export function NotificationsPanel({
             Notifications
           </h2>
           <p className="mt-1 text-sm text-slate-500">
-            Booking updates and messages from the personal services team.
+            Updates for bookings, listings, claims, reviews, and messages.
           </p>
         </div>
         <button
@@ -116,7 +117,7 @@ export function NotificationsPanel({
         <EmptyState
           icon={<Bell className="h-5 w-5" />}
           title="No notifications yet"
-          description="When a booking is made or an admin sends you a message, it will appear here."
+          description="When there is activity on your bookings, listings, or messages, it will appear here."
         />
       ) : (
         <ul className="space-y-3">

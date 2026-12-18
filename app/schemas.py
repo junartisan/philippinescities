@@ -656,6 +656,71 @@ class ReviewOut(ORMModel):
     created_at: datetime
     updated_at: datetime
 
+class BusinessMessageCreate(StrictModel):
+    sender_name: str = Field(min_length=2, max_length=120)
+    sender_email: EmailStr
+    sender_phone: str | None = Field(default=None, max_length=30)
+    subject: str = Field(min_length=3, max_length=200)
+    body: str = Field(min_length=5, max_length=4000)
+
+    @field_validator("sender_phone")
+    @classmethod
+    def _normalize_phone(cls, value: str | None) -> str | None:
+        return normalize_ph_mobile_e164(value)
+
+
+class BusinessMessageReplyCreate(StrictModel):
+    body: str = Field(min_length=1, max_length=4000)
+
+
+class BusinessMessageReplyOut(ORMModel):
+    id: int
+    message_id: int
+    user_id: int
+    body: str
+    user: UserPublic
+    created_at: datetime
+
+
+class BusinessMessageOut(ORMModel):
+    id: int
+    business_id: int
+    sender_id: int
+    sender_name: str
+    sender_email: EmailStr
+    sender_phone: str | None
+    subject: str
+    body: str
+    created_at: datetime
+    replies: list[BusinessMessageReplyOut] = []
+
+
+class ArticleEventResponseCreate(StrictModel):
+    body: str = Field(min_length=1, max_length=2000)
+
+
+class ArticleEventResponseReplyCreate(StrictModel):
+    body: str = Field(min_length=1, max_length=2000)
+
+
+class ArticleEventResponseReplyOut(ORMModel):
+    id: int
+    response_id: int
+    user_id: int
+    body: str
+    user: UserPublic
+    created_at: datetime
+
+
+class ArticleEventResponseOut(ORMModel):
+    id: int
+    article_id: int
+    user_id: int
+    body: str
+    user: UserPublic
+    created_at: datetime
+    replies: list[ArticleEventResponseReplyOut] = []
+
 
 class AdminReviewOut(ReviewOut):
     business: BusinessBrief
