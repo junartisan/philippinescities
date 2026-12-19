@@ -31,6 +31,14 @@ const roleLabels: Record<Role, string> = {
 
 type UserSort = "newest" | "oldest" | "name_asc" | "name_desc" | "email_asc";
 
+const sortTabs: Array<{ value: UserSort; label: string }> = [
+  { value: "newest", label: "Newest" },
+  { value: "oldest", label: "Oldest" },
+  { value: "name_asc", label: "Name A–Z" },
+  { value: "name_desc", label: "Name Z–A" },
+  { value: "email_asc", label: "Email A–Z" },
+];
+
 export default function AdminUsersPage() {
   const { user: currentUser, updateUser } = useAuth();
   const [users, setUsers] = useState<User[]>([]);
@@ -138,7 +146,25 @@ export default function AdminUsersPage() {
         </p>
       </div>
 
-      <form onSubmit={handleSearch} className="flex flex-col gap-2 sm:flex-row">
+      <div className="flex flex-wrap gap-1.5">
+        {sortTabs.map((tab) => (
+          <button
+            key={tab.value}
+            type="button"
+            onClick={() => setSort(tab.value)}
+            className={cn(
+              "rounded-full px-4 py-2 text-sm font-medium transition-colors",
+              sort === tab.value
+                ? "bg-slate-900 text-white"
+                : "bg-white text-slate-600 ring-1 ring-inset ring-stone-200 hover:text-slate-900",
+            )}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
+      <form onSubmit={handleSearch} className="flex gap-2">
         <div className="relative flex-1">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <input
@@ -148,18 +174,6 @@ export default function AdminUsersPage() {
             placeholder="Search by name or email"
           />
         </div>
-        <select
-          aria-label="Sort users"
-          className={cn(selectClass, "sm:w-52")}
-          value={sort}
-          onChange={(e) => setSort(e.target.value as UserSort)}
-        >
-          <option value="newest">Newest first</option>
-          <option value="oldest">Oldest first</option>
-          <option value="name_asc">Name A–Z</option>
-          <option value="name_desc">Name Z–A</option>
-          <option value="email_asc">Email A–Z</option>
-        </select>
         <button type="submit" className={buttonClass("secondary")}>
           Search
         </button>
