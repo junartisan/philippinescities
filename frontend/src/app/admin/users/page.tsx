@@ -12,6 +12,7 @@ import {
   EmptyState,
   inputClass,
   PageLoader,
+  selectClass,
 } from "@/components/ui";
 import { userRoles } from "@/lib/roles";
 import { cn, formatDate } from "@/lib/utils";
@@ -28,11 +29,14 @@ const roleLabels: Record<Role, string> = {
   admin: "Administrator",
 };
 
+type UserSort = "newest" | "oldest" | "name_asc" | "name_desc" | "email_asc";
+
 export default function AdminUsersPage() {
   const { user: currentUser, updateUser } = useAuth();
   const [users, setUsers] = useState<User[]>([]);
   const [search, setSearch] = useState("");
   const [appliedSearch, setAppliedSearch] = useState("");
+  const [sort, setSort] = useState<UserSort>("newest");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -44,6 +48,7 @@ export default function AdminUsersPage() {
     try {
       const params = new URLSearchParams();
       if (appliedSearch) params.set("search", appliedSearch);
+      if (sort) params.set("sort", sort);
       const query = params.toString();
       const data = await api<User[]>(
         `/api/admin/users${query ? `?${query}` : ""}`,
@@ -55,7 +60,7 @@ export default function AdminUsersPage() {
     } finally {
       setLoading(false);
     }
-  }, [appliedSearch]);
+  }, [appliedSearch, sort]);
 
   useEffect(() => {
     void load();
@@ -133,7 +138,7 @@ export default function AdminUsersPage() {
         </p>
       </div>
 
-      <form onSubmit={handleSearch} className="flex gap-2">
+      <form onSubmit={handleSearch} className="flex flex-col gap-2 sm:flex-row">
         <div className="relative flex-1">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <input
@@ -143,6 +148,18 @@ export default function AdminUsersPage() {
             placeholder="Search by name or email"
           />
         </div>
+        <select
+          aria-label="Sort users"
+          className={cn(selectClass, "sm:w-52")}
+          value={sort}
+          onChange={(e) => setSort(e.target.value as UserSort)}
+        >
+          <option value="newest">Newest first</option>
+          <option value="oldest">Oldest first</option>
+          <option value="name_asc">Name A–Z</option>
+          <option value="name_desc">Name Z–A</option>
+          <option value="email_asc">Email A–Z</option>
+        </select>
         <button type="submit" className={buttonClass("secondary")}>
           Search
         </button>

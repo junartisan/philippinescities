@@ -2021,10 +2021,11 @@ def revoke_claim(
 def list_users(
     search: str | None = Query(default=None, max_length=120),
     role: UserRole | None = Query(default=None),
+    sort: str = Query(default="newest"),
     _: User = Depends(get_current_admin),
     db: Session = Depends(get_db),
 ):
-    stmt = select(User).order_by(User.created_at.desc())
+    stmt = select(User)
     if search and search.strip():
         term = f"%{search.strip()}%"
         stmt = stmt.where(or_(User.email.ilike(term), User.full_name.ilike(term)))
@@ -2032,6 +2033,16 @@ def list_users(
         stmt = stmt.where(
             or_(User.role == role, User.role_assignments.any(UserRoleAssignment.role == role))
         )
+    if sort == "oldest":
+        stmt = stmt.order_by(User.created_at.asc())
+    elif sort == "name_asc":
+        stmt = stmt.order_by(func.lower(User.full_name).asc(), User.id.asc())
+    elif sort == "name_desc":
+        stmt = stmt.order_by(func.lower(User.full_name).desc(), User.id.asc())
+    elif sort == "email_asc":
+        stmt = stmt.order_by(func.lower(User.email).asc(), User.id.asc())
+    else:
+        stmt = stmt.order_by(User.created_at.desc())
     return db.scalars(stmt).all()
 
 
