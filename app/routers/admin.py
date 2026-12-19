@@ -1823,6 +1823,7 @@ def list_all_reviews(
 @router.get("/claims", response_model=list[ClaimOut])
 def list_claims(
     status_filter: ClaimStatus | None = Query(default=None, alias="status"),
+    business_id: int | None = Query(default=None),
     _: User = Depends(get_current_admin),
     db: Session = Depends(get_db),
 ):
@@ -1833,6 +1834,26 @@ def list_claims(
     )
     if status_filter is not None:
         stmt = stmt.where(Claim.status == status_filter)
+    if business_id is not None:
+        stmt = stmt.where(Claim.business_id == business_id)
+    return db.scalars(stmt).unique().all()
+
+
+@router.get("/businesses/{business_id}/claims", response_model=list[ClaimOut])
+def list_business_claims(
+    business_id: int,
+    _: User = Depends(get_current_admin),
+    db: Session = Depends(get_db),
+):
+    business = db.get(Business, business_id)
+    if business is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Business not found")
+    stmt = (
+        select(Claim)
+        .options(joinedload(Claim.user), joinedload(Claim.business))
+        .where(Claim.business_id == business_id)
+        .order_by(Claim.created_at.desc())
+    )
     return db.scalars(stmt).unique().all()
 
 
@@ -1940,6 +1961,51 @@ def reject_claim(
         body=f"Your claim for {claim.business.name} was not approved." + (f" Note: {payload.admin_notes}" if payload.admin_notes else ""),
         link=f"/businesses/{claim.business.slug}",
         related_business_id=claim.business_id,
+        email=True,
+    )
+    db.commit()
+    return _load_claim(db, claim.id)
+
+
+@router.post("/claims/{claim_id}/revoke", response_model=ClaimOut)
+def revoke_claim(
+    claim_id: int,
+    payload: ClaimDecision,
+    admin: User = Depends(get_current_admin),
+    db: Session = Depends(get_db),
+):
+    claim = db.scalar(
+        select(Claim)
+        .options(joinedload(Claim.user), joinedload(Claim.business))
+        .where(Claim.id == claim_id)
+    )
+    if claim is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Claim not found")
+    if claim.status != ClaimStatus.approved:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Only approved claims can be disapproved",
+        )
+
+    business = claim.business
+    if business.owner_id == claim.user_id:
+        business.owner_id = None
+        db.add(business)
+
+    claim.status = ClaimStatus.rejected
+    claim.admin_notes = payload.admin_notes or claim.admin_notes
+    claim.reviewed_by_id = admin.id
+    claim.reviewed_at = utcnow()
+    db.add(claim)
+    db.flush()
+    notify_users(
+        db,
+        [claim.user_id],
+        type=NotificationType.claim_status,
+        title="Claim disapproved",
+        body=f"Your approved claim for {business.name} was disapproved by an admin." + (f" Note: {payload.admin_notes}" if payload.admin_notes else ""),
+        link=f"/businesses/{business.slug}",
+        related_business_id=business.id,
         email=True,
     )
     db.commit()

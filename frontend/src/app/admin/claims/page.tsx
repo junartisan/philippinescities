@@ -53,7 +53,13 @@ export default function AdminClaimsPage() {
     void load();
   }, [load]);
 
-  async function decide(claim: Claim, action: "approve" | "reject") {
+  async function decide(claim: Claim, action: "approve" | "reject" | "revoke") {
+    if (action === "revoke") {
+      const ok = window.confirm(
+        `Disapprove this approved claim? This will remove ${claim.user.full_name} as owner of ${claim.business.name}.`,
+      );
+      if (!ok) return;
+    }
     setBusyId(claim.id);
     setNotice("");
     try {
@@ -64,7 +70,9 @@ export default function AdminClaimsPage() {
       setNotice(
         action === "approve"
           ? `Ownership transferred to ${claim.user.full_name}.`
-          : "Claim rejected.",
+          : action === "revoke"
+            ? "Claim disapproved and listing ownership removed."
+            : "Claim rejected.",
       );
       setNotes((previous) => ({ ...previous, [claim.id]: "" }));
       await load();
@@ -207,6 +215,30 @@ export default function AdminClaimsPage() {
                       Reject
                     </button>
                   </div>
+                </div>
+              ) : claim.status === "approved" ? (
+                <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+                  <input
+                    className={inputClass}
+                    value={notes[claim.id] ?? ""}
+                    onChange={(event) =>
+                      setNotes((previous) => ({
+                        ...previous,
+                        [claim.id]: event.target.value,
+                      }))
+                    }
+                    placeholder="Disapproval note (optional)"
+                    maxLength={1000}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => decide(claim, "revoke")}
+                    disabled={busyId === claim.id}
+                    className={buttonClass("secondary", "sm", "text-rose-600 hover:border-rose-200 hover:text-rose-700")}
+                  >
+                    {busyId === claim.id ? <Spinner className="h-3.5 w-3.5" /> : <X className="h-3.5 w-3.5" />}
+                    Disapprove claim
+                  </button>
                 </div>
               ) : null}
             </li>

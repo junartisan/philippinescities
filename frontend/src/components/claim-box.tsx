@@ -120,6 +120,10 @@ export function ClaimBox({ business }: { business: Business }) {
         <p className="mt-3 text-sm text-slate-500">
           This listing is {business.status} and cannot be claimed yet.
         </p>
+      ) : business.is_claimed ? (
+        <p className="mt-3 text-sm text-slate-500">
+          This listing has already been claimed by its owner.
+        </p>
       ) : (
         <div className="mt-3 space-y-3">
           <p className="text-sm text-slate-500">

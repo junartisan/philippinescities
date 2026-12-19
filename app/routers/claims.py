@@ -40,6 +40,11 @@ def create_claim(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="You already own this listing",
         )
+    if business.owner_id is not None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="This listing has already been claimed",
+        )
     pending = db.scalar(
         select(Claim.id).where(
             Claim.business_id == business.id,

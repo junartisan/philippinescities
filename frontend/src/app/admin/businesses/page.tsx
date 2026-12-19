@@ -273,6 +273,7 @@ export default function AdminBusinessesPage() {
                       {business.is_featured ? (
                         <Badge tone="amber">Featured</Badge>
                       ) : null}
+                      {business.is_claimed ? <Badge tone="emerald">Claimed</Badge> : <Badge>Unclaimed</Badge>}
                       {business.is_paid ? (
                         <Badge tone="emerald">Subscription active</Badge>
                       ) : business.article_access_override === "rejected" ? (

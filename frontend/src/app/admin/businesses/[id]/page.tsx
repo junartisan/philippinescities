@@ -14,6 +14,7 @@ import {
   RefreshCw,
   ShieldCheck,
   ShieldX,
+  X,
 } from "lucide-react";
 import { api, errorMessage } from "@/lib/api";
 import {
@@ -37,6 +38,7 @@ import { formatDate, formatDateTime } from "@/lib/utils";
 import type {
   BillingStatus,
   Business,
+  Claim,
   ManualPayment,
   SubscriptionApprove,
   SubscriptionDisapprove,
@@ -86,6 +88,8 @@ export default function AdminBusinessSubscriptionPage() {
   const [business, setBusiness] = useState<Business | null>(null);
   const [billing, setBilling] = useState<BillingStatus | null>(null);
   const [payments, setPayments] = useState<ManualPayment[]>([]);
+  const [claims, setClaims] = useState<Claim[]>([]);
+  const [claimNotes, setClaimNotes] = useState<Record<number, string>>({});
   const [paidUntil, setPaidUntil] = useState("");
   const [notes, setNotes] = useState("");
   const [loading, setLoading] = useState(true);
@@ -94,6 +98,7 @@ export default function AdminBusinessSubscriptionPage() {
   const [busy, setBusy] = useState<"approve" | "disapprove" | "reset" | null>(
     null,
   );
+  const [claimBusyId, setClaimBusyId] = useState<number | null>(null);
 
   const load = useCallback(async () => {
     if (!Number.isFinite(businessId)) {
@@ -103,16 +108,18 @@ export default function AdminBusinessSubscriptionPage() {
     }
     setLoading(true);
     try {
-      const [businessData, billingData, paymentData] = await Promise.all([
+      const [businessData, billingData, paymentData, claimData] = await Promise.all([
         api<Business>(`/api/businesses/${businessId}`),
         api<BillingStatus>(`/api/billing/businesses/${businessId}`),
         api<ManualPayment[]>(
           `/api/billing/businesses/${businessId}/manual-payments`,
         ),
+        api<Claim[]>(`/api/admin/businesses/${businessId}/claims`),
       ]);
       setBusiness(businessData);
       setBilling(billingData);
       setPayments(paymentData);
+      setClaims(claimData);
       setPaidUntil(
         billingData.manual_paid_until
           ? toLocalInput(billingData.manual_paid_until)
@@ -206,6 +213,37 @@ export default function AdminBusinessSubscriptionPage() {
     }
   }
 
+  async function decideClaim(claim: Claim, action: "approve" | "reject" | "revoke") {
+    if (action === "revoke") {
+      const ok = window.confirm(
+        `Disapprove this approved claim? This will remove ${claim.user.full_name} as owner of ${business?.name ?? "this listing"}.`,
+      );
+      if (!ok) return;
+    }
+    setClaimBusyId(claim.id);
+    setError("");
+    setNotice("");
+    try {
+      await api(`/api/admin/claims/${claim.id}/${action}`, {
+        method: "POST",
+        body: { admin_notes: (claimNotes[claim.id] ?? "").trim() || null },
+      });
+      setNotice(
+        action === "approve"
+          ? `Ownership transferred to ${claim.user.full_name}.`
+          : action === "revoke"
+            ? "Claim disapproved and listing ownership removed."
+            : "Claim rejected.",
+      );
+      setClaimNotes((prev) => ({ ...prev, [claim.id]: "" }));
+      await load();
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setClaimBusyId(null);
+    }
+  }
+
   if (loading) {
     return <PageLoader label="Loading listing subscription…" />;
   }
@@ -242,10 +280,11 @@ export default function AdminBusinessSubscriptionPage() {
               <div className="mt-2 flex flex-wrap items-center gap-2">
                 <StatusBadge status={business.status} />
                 <Badge tone={state.tone}>{state.label}</Badge>
+                {business.is_claimed ? <Badge tone="emerald">Claimed</Badge> : <Badge>Unclaimed</Badge>}
               </div>
               <p className="mt-2 text-sm text-slate-500">
                 {business.category.name} · {business.city.name}
-                {business.owner ? ` · ${business.owner.full_name}` : ""}
+                {business.owner ? ` · Owner: ${business.owner.full_name}` : " · No owner"}
               </p>
             </div>
           </div>
@@ -271,6 +310,85 @@ export default function AdminBusinessSubscriptionPage() {
       {notice ? <Alert tone="success">{notice}</Alert> : null}
 
       <div className="grid gap-6 lg:grid-cols-3">
+        <section className="rounded-2xl border border-stone-200 bg-white p-6 shadow-sm lg:col-span-2">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="flex items-start gap-3">
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
+                <ShieldCheck className="h-5 w-5" />
+              </span>
+              <div>
+                <h3 className="text-base font-semibold text-slate-900">Ownership claims</h3>
+                <p className="mt-0.5 text-sm text-slate-500">
+                  Approve or disapprove claim requests for this listing.
+                </p>
+              </div>
+            </div>
+            <Badge tone={business.is_claimed ? "emerald" : "stone"}>
+              {business.is_claimed ? "Claimed" : "Unclaimed"}
+            </Badge>
+          </div>
+
+          {claims.length === 0 ? (
+            <div className="mt-4 rounded-xl bg-stone-50 px-4 py-6 text-center text-sm text-slate-500">
+              No claim requests for this listing yet.
+            </div>
+          ) : (
+            <ul className="mt-4 space-y-3">
+              {claims.map((claim) => (
+                <li key={claim.id} className="rounded-xl border border-stone-200 p-4">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <p className="text-sm font-semibold text-slate-900">
+                        {claim.user.full_name}
+                        <span className="ml-2 text-xs font-normal text-slate-400">{claim.user.email}</span>
+                      </p>
+                      <p className="mt-1 text-xs text-slate-400">
+                        Submitted {formatDate(claim.created_at)}
+                        {claim.reviewed_at ? ` · Reviewed ${formatDate(claim.reviewed_at)}` : ""}
+                      </p>
+                      {claim.message ? <p className="mt-2 text-sm text-slate-600">{claim.message}</p> : null}
+                      {claim.admin_notes ? <p className="mt-2 text-sm text-violet-700">Admin note: {claim.admin_notes}</p> : null}
+                    </div>
+                    <StatusBadge status={claim.status} />
+                  </div>
+                  {claim.status === "pending" ? (
+                    <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+                      <input
+                        className={inputClass}
+                        value={claimNotes[claim.id] ?? ""}
+                        onChange={(e) => setClaimNotes((p) => ({ ...p, [claim.id]: e.target.value }))}
+                        placeholder="Admin notes (optional)"
+                        maxLength={1000}
+                      />
+                      <div className="flex gap-2">
+                        <button type="button" onClick={() => void decideClaim(claim, "approve")} disabled={claimBusyId === claim.id} className={buttonClass("primary", "sm")}>
+                          {claimBusyId === claim.id ? <Spinner className="h-3.5 w-3.5" /> : <Check className="h-3.5 w-3.5" />} Approve
+                        </button>
+                        <button type="button" onClick={() => void decideClaim(claim, "reject")} disabled={claimBusyId === claim.id} className={buttonClass("secondary", "sm", "text-rose-600 hover:border-rose-200 hover:text-rose-700")}>
+                          <X className="h-3.5 w-3.5" /> Reject
+                        </button>
+                      </div>
+                    </div>
+                  ) : claim.status === "approved" ? (
+                    <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+                      <input
+                        className={inputClass}
+                        value={claimNotes[claim.id] ?? ""}
+                        onChange={(e) => setClaimNotes((p) => ({ ...p, [claim.id]: e.target.value }))}
+                        placeholder="Disapproval note (optional)"
+                        maxLength={1000}
+                      />
+                      <button type="button" onClick={() => void decideClaim(claim, "revoke")} disabled={claimBusyId === claim.id} className={buttonClass("secondary", "sm", "text-rose-600 hover:border-rose-200 hover:text-rose-700")}>
+                        {claimBusyId === claim.id ? <Spinner className="h-3.5 w-3.5" /> : <ShieldX className="h-3.5 w-3.5" />} Disapprove claim
+                      </button>
+                    </div>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
         <section className="rounded-2xl border border-stone-200 bg-white p-6 shadow-sm lg:col-span-2">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="flex items-start gap-3">
