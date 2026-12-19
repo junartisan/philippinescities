@@ -30,7 +30,7 @@ const roleLabels: Record<Role, string> = {
 };
 
 type UserSort = "newest" | "oldest" | "name_asc" | "name_desc" | "email_asc";
-type RoleFilter = "all" | "owner" | "editor" | "supervisor" | "admin";
+type RoleFilter = "all" | "owner" | "editor" | "supervisor" | "admin" | "subscribed";
 
 const sortTabs: Array<{ value: UserSort; label: string }> = [
   { value: "newest", label: "Newest" },
@@ -43,6 +43,7 @@ const sortTabs: Array<{ value: UserSort; label: string }> = [
 const roleTabs: Array<{ value: RoleFilter; label: string }> = [
   { value: "all", label: "All users" },
   { value: "owner", label: "Business owners" },
+  { value: "subscribed", label: "Subscribers" },
   { value: "editor", label: "Editors" },
   { value: "supervisor", label: "Supervisors" },
   { value: "admin", label: "Administrators" },
@@ -67,7 +68,11 @@ export default function AdminUsersPage() {
       const params = new URLSearchParams();
       if (appliedSearch) params.set("search", appliedSearch);
       if (sort) params.set("sort", sort);
-      if (roleFilter !== "all") params.set("role", roleFilter);
+      if (roleFilter === "subscribed") {
+        params.set("subscribed", "true");
+      } else if (roleFilter !== "all") {
+        params.set("role", roleFilter);
+      }
       const query = params.toString();
       const data = await api<User[]>(
         `/api/admin/users${query ? `?${query}` : ""}`,

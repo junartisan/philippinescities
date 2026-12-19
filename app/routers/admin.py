@@ -5,7 +5,7 @@ from datetime import timedelta, timezone
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, UploadFile, status
 from app.config import settings
 from pydantic import ValidationError
-from sqlalchemy import func, or_, select, update
+from sqlalchemy import and_, func, or_, select, update
 from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.database import get_db
@@ -2022,6 +2022,7 @@ def list_users(
     search: str | None = Query(default=None, max_length=120),
     role: UserRole | None = Query(default=None),
     sort: str = Query(default="newest"),
+    subscribed: bool = Query(default=False),
     _: User = Depends(get_current_admin),
     db: Session = Depends(get_db),
 ):
@@ -2032,6 +2033,25 @@ def list_users(
     if role is not None:
         stmt = stmt.where(
             or_(User.role == role, User.role_assignments.any(UserRoleAssignment.role == role))
+        )
+    if subscribed:
+        now = utcnow()
+        stmt = stmt.where(
+            User.owned_businesses.any(
+                or_(
+                    Business.subscription_status.in_(["active", "trialing"]),
+                    and_(
+                        Business.manual_paid_until.is_not(None),
+                        Business.manual_paid_until > now,
+                        Business.article_access_override != ArticleAccessOverride.rejected,
+                    ),
+                    and_(
+                        Business.article_access_override == ArticleAccessOverride.approved,
+                        Business.manual_paid_until.is_not(None),
+                        Business.manual_paid_until > now,
+                    ),
+                )
+            )
         )
     if sort == "oldest":
         stmt = stmt.order_by(User.created_at.asc())
