@@ -51,6 +51,8 @@ from app.roles import effective_roles, has_role, set_roles
 from app.schemas import (
     AccountBillingBusinessOut,
     AccountBillingOut,
+    AccountingInvoiceOut,
+    AccountingSummaryOut,
     AdminReviewOut,
     AdminStats,
     SiteSettingOut,
@@ -1156,6 +1158,118 @@ def list_manual_payments(
     if status_filter is not None:
         stmt = stmt.where(ManualPayment.status == status_filter)
     return db.scalars(stmt).unique().all()
+
+
+@router.get("/accounting/subscribers", response_model=AccountingSummaryOut)
+def accounting_subscribers(
+    status_filter: str | None = Query(default=None, alias="status"),
+    search: str | None = Query(default=None, max_length=120),
+    _: User = Depends(get_current_admin),
+    db: Session = Depends(get_db),
+):
+    payments = (
+        db.scalars(
+            select(ManualPayment)
+            .options(joinedload(ManualPayment.business).joinedload(Business.owner), joinedload(ManualPayment.user))
+            .order_by(ManualPayment.created_at.desc())
+        )
+        .unique()
+        .all()
+    )
+    featured = (
+        db.scalars(
+            select(FeaturedRequest)
+            .options(joinedload(FeaturedRequest.business).joinedload(Business.owner), joinedload(FeaturedRequest.user))
+            .order_by(FeaturedRequest.created_at.desc())
+        )
+        .unique()
+        .all()
+    )
+
+    invoices: list[AccountingInvoiceOut] = []
+    subscriber_ids: set[int] = set()
+    active_subscriber_ids: set[int] = set()
+
+    def owner_from_business(b: Business):
+        o = b.owner
+        return (o.id if o else None, o.full_name if o else None, o.email if o else None)
+
+    for p in payments:
+        b = p.business
+        owner_id, owner_name, owner_email = owner_from_business(b)
+        if owner_id:
+            subscriber_ids.add(owner_id)
+            if b.is_paid:
+                active_subscriber_ids.add(owner_id)
+        inv = AccountingInvoiceOut(
+            id=f"sub-{p.id}",
+            kind="article_subscription",
+            business_id=b.id,
+            business_name=b.name,
+            owner_id=owner_id,
+            owner_name=owner_name,
+            owner_email=owner_email,
+            plan_key=p.plan_key,
+            amount_php=p.amount_php,
+            method=p.method.value,
+            status=p.status.value,
+            reference=p.reference,
+            notes=p.notes,
+            admin_notes=p.admin_notes,
+            created_at=p.created_at,
+            reviewed_at=p.reviewed_at,
+            paid_until=p.paid_until,
+        )
+        invoices.append(inv)
+
+    for r in featured:
+        b = r.business
+        owner_id, owner_name, owner_email = owner_from_business(b)
+        if owner_id:
+            subscriber_ids.add(owner_id)
+            if b.is_paid or b.is_featured:
+                active_subscriber_ids.add(owner_id)
+        inv = AccountingInvoiceOut(
+            id=f"feat-{r.id}",
+            kind="featured_placement",
+            business_id=b.id,
+            business_name=b.name,
+            owner_id=owner_id,
+            owner_name=owner_name,
+            owner_email=owner_email,
+            plan_key=r.plan_key,
+            amount_php=r.amount_php,
+            method=r.payment_method.value,
+            status=r.payment_status.value,
+            reference=r.payment_reference,
+            notes=r.payment_notes,
+            admin_notes=r.admin_notes,
+            created_at=r.created_at,
+            reviewed_at=r.reviewed_at,
+            paid_until=r.featured_until,
+        )
+        invoices.append(inv)
+
+    invoices.sort(key=lambda x: x.created_at, reverse=True)
+
+    if status_filter and status_filter != "all":
+        invoices = [i for i in invoices if i.status == status_filter]
+    if search and search.strip():
+        t = search.strip().lower()
+        invoices = [i for i in invoices if t in (i.business_name or "").lower() or t in (i.owner_name or "").lower() or t in (i.owner_email or "").lower() or t in (i.reference or "").lower() or t in i.id.lower()]
+
+    total_collected = sum(i.amount_php or 0 for i in invoices if i.status == "approved")
+    approved = sum(1 for i in invoices if i.status == "approved")
+    pending = sum(1 for i in invoices if i.status == "pending")
+
+    return AccountingSummaryOut(
+        subscribers=len(subscriber_ids),
+        active_subscriptions=len(active_subscriber_ids),
+        pending_invoices=pending,
+        approved_invoices=approved,
+        total_collected_php=total_collected,
+        invoices=invoices,
+    )
 
 
 @router.post(

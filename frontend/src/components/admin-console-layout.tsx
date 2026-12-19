@@ -84,6 +84,7 @@ const allItems: AdminItem[] = [
     ],
   },
   { href: "/admin/users", label: "Users", roles: ADMIN_ROLES },
+  { href: "/admin/accounting", label: "Accounting", roles: ADMIN_ROLES },
   {
     label: "Settings",
     links: [

@@ -1241,6 +1241,35 @@ class AccountBillingOut(StrictModel):
     businesses: list[AccountBillingBusinessOut]
 
 
+class AccountingInvoiceOut(StrictModel):
+    id: str
+    kind: str
+    business_id: int
+    business_name: str
+    owner_id: int | None = None
+    owner_name: str | None = None
+    owner_email: str | None = None
+    plan_key: str | None = None
+    amount_php: int | None = None
+    method: str
+    status: str
+    reference: str | None = None
+    notes: str | None = None
+    admin_notes: str | None = None
+    created_at: datetime
+    reviewed_at: datetime | None = None
+    paid_until: datetime | None = None
+
+
+class AccountingSummaryOut(StrictModel):
+    subscribers: int
+    active_subscriptions: int
+    pending_invoices: int
+    approved_invoices: int
+    total_collected_php: int
+    invoices: list[AccountingInvoiceOut]
+
+
 class CheckoutSessionOut(StrictModel):
     checkout_url: str
 

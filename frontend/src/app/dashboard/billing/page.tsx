@@ -55,7 +55,7 @@ interface PaymentHistoryEntry {
 function historyEntries(item: AccountBillingBusiness): PaymentHistoryEntry[] {
   const entries: PaymentHistoryEntry[] = [
     ...item.manual_payments.map((payment: ManualPayment) => ({
-      key: `manual-${payment.id}`,
+      key: `INV-SUB-${payment.id}`,
       label: payment.plan_key ? `Article subscription (${payment.plan_key})` : "Article subscription",
       method: `${PAYMENT_METHOD_LABELS[payment.method]}${typeof payment.amount_php === "number" ? ` · PHP ${payment.amount_php.toLocaleString()}` : ""}`,
       status: MANUAL_PAYMENT_STATUS_LABELS[payment.status],
@@ -65,7 +65,7 @@ function historyEntries(item: AccountBillingBusiness): PaymentHistoryEntry[] {
       validUntil: payment.paid_until,
     })),
     ...item.featured_requests.map((request: FeaturedRequest) => ({
-      key: `featured-${request.id}`,
+      key: `INV-FEAT-${request.id}`,
       label: request.plan_key ? `Featured placement (${request.plan_key})` : "Featured placement",
       method: `${FEATURED_PAYMENT_METHOD_LABELS[request.payment_method]}${typeof request.amount_php === "number" ? ` · PHP ${request.amount_php.toLocaleString()}` : ""}`,
       status: FEATURED_PAYMENT_STATUS_LABELS[request.payment_status],
@@ -449,6 +449,7 @@ export default function BillingAccountPage() {
                                   </Badge>
                                 ) : null}
                               </div>
+                              <p className="mt-0.5 text-xs font-semibold text-slate-600">Invoice {entry.key}</p>
                               <p className="mt-1 text-xs text-slate-500">
                                 {entry.method} · Submitted{" "}
                                 {formatDate(entry.date)}
