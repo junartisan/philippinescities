@@ -172,7 +172,7 @@ export default function AdminUsersPage() {
               className={cn(
                 "rounded-full px-4 py-2 text-sm font-medium transition-colors",
                 roleFilter === tab.value
-                  ? "bg-emerald-700 text-white"
+                  ? "bg-[#0038A8] text-white"
                   : "bg-white text-slate-600 ring-1 ring-inset ring-stone-200 hover:text-slate-900",
               )}
             >
@@ -189,7 +189,7 @@ export default function AdminUsersPage() {
               className={cn(
                 "rounded-full px-4 py-2 text-sm font-medium transition-colors",
                 sort === tab.value
-                  ? "bg-slate-900 text-white"
+                  ? "bg-[#CE1126] text-white"
                   : "bg-white text-slate-600 ring-1 ring-inset ring-stone-200 hover:text-slate-900",
               )}
             >
