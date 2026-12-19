@@ -1,7 +1,8 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import {
+  Building2,
   MailCheck,
   MailX,
   Pencil,
@@ -9,6 +10,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
+import Link from "next/link";
 import { api, errorMessage } from "@/lib/api";
 import {
   Alert,
@@ -21,7 +23,7 @@ import {
 } from "@/components/ui";
 import { userRoles } from "@/lib/roles";
 import { cn, formatDate } from "@/lib/utils";
-import type { Role, User } from "@/lib/types";
+import type { Business, Role, User } from "@/lib/types";
 
 const roleLabels: Record<Role, string> = {
   user: "User",
@@ -63,6 +65,26 @@ export function AdminUserDialog({
   const [deleteMode, setDeleteMode] = useState(false);
   const [deleteConfirm, setDeleteConfirm] = useState("");
   const [deleting, setDeleting] = useState(false);
+  const [businesses, setBusinesses] = useState<Business[]>([]);
+  const [loadingBusinesses, setLoadingBusinesses] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    setLoadingBusinesses(true);
+    api<Business[]>(`/api/admin/users/${user.id}/businesses`)
+      .then((data) => {
+        if (active) setBusinesses(data);
+      })
+      .catch((err) => {
+        if (active) setError((current) => current || errorMessage(err));
+      })
+      .finally(() => {
+        if (active) setLoadingBusinesses(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [user.id]);
 
   function startEditing() {
     setForm(formFromUser(user));
@@ -341,6 +363,46 @@ export function AdminUserDialog({
                   </div>
                 ) : null}
               </dl>
+
+              <div className="border-t border-stone-100 pt-4">
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <p className="text-sm font-semibold text-slate-900">Listings</p>
+                    <p className="text-xs text-slate-500">Business listings owned by this user.</p>
+                  </div>
+                  <Badge tone="stone">{businesses.length}</Badge>
+                </div>
+                {loadingBusinesses ? (
+                  <div className="mt-3 flex items-center gap-2 text-sm text-slate-500">
+                    <Spinner className="h-4 w-4" /> Loading listings...
+                  </div>
+                ) : businesses.length === 0 ? (
+                  <p className="mt-3 rounded-xl bg-stone-50 px-3 py-2 text-sm text-slate-500">
+                    No listings owned by this user.
+                  </p>
+                ) : (
+                  <ul className="mt-3 space-y-2">
+                    {businesses.map((business) => (
+                      <li key={business.id} className="flex items-center justify-between gap-3 rounded-xl border border-stone-200 px-3 py-2">
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <p className="truncate text-sm font-medium text-slate-900">{business.name}</p>
+                            <Badge tone={business.status === "approved" ? "emerald" : business.status === "pending" ? "amber" : business.status === "rejected" ? "rose" : "stone"}>
+                              {business.status}
+                            </Badge>
+                          </div>
+                          <p className="truncate text-xs text-slate-500">
+                            {business.city?.name || "No city"} · {business.category?.name || "No category"}
+                          </p>
+                        </div>
+                        <Link href={`/admin/businesses/${business.id}`} className={buttonClass("secondary", "sm")}>
+                          <Building2 className="h-4 w-4" /> View
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
 
               <div className="flex flex-wrap gap-2 border-t border-stone-100 pt-4">
                 <button

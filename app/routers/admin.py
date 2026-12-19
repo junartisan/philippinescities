@@ -1976,6 +1976,20 @@ def get_user(
     return user
 
 
+@router.get("/users/{user_id}/businesses", response_model=list[BusinessOut])
+def list_user_businesses(
+    user_id: int,
+    _: User = Depends(get_current_admin),
+    db: Session = Depends(get_db),
+):
+    user = db.get(User, user_id)
+    if user is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
+    stmt = business_query().where(Business.owner_id == user_id).order_by(Business.updated_at.desc())
+    rows = db.execute(stmt).unique().all()
+    return [serialize_business(business, avg, count) for business, avg, count in rows]
+
+
 @router.patch("/users/{user_id}", response_model=UserOut)
 def update_user_profile(
     user_id: int,
