@@ -30,6 +30,7 @@ const roleLabels: Record<Role, string> = {
 };
 
 type UserSort = "newest" | "oldest" | "name_asc" | "name_desc" | "email_asc";
+type RoleFilter = "all" | "owner" | "editor" | "supervisor" | "admin";
 
 const sortTabs: Array<{ value: UserSort; label: string }> = [
   { value: "newest", label: "Newest" },
@@ -39,12 +40,21 @@ const sortTabs: Array<{ value: UserSort; label: string }> = [
   { value: "email_asc", label: "Email A–Z" },
 ];
 
+const roleTabs: Array<{ value: RoleFilter; label: string }> = [
+  { value: "all", label: "All users" },
+  { value: "owner", label: "Business owners" },
+  { value: "editor", label: "Editors" },
+  { value: "supervisor", label: "Supervisors" },
+  { value: "admin", label: "Administrators" },
+];
+
 export default function AdminUsersPage() {
   const { user: currentUser, updateUser } = useAuth();
   const [users, setUsers] = useState<User[]>([]);
   const [search, setSearch] = useState("");
   const [appliedSearch, setAppliedSearch] = useState("");
   const [sort, setSort] = useState<UserSort>("newest");
+  const [roleFilter, setRoleFilter] = useState<RoleFilter>("all");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -57,6 +67,7 @@ export default function AdminUsersPage() {
       const params = new URLSearchParams();
       if (appliedSearch) params.set("search", appliedSearch);
       if (sort) params.set("sort", sort);
+      if (roleFilter !== "all") params.set("role", roleFilter);
       const query = params.toString();
       const data = await api<User[]>(
         `/api/admin/users${query ? `?${query}` : ""}`,
@@ -68,7 +79,7 @@ export default function AdminUsersPage() {
     } finally {
       setLoading(false);
     }
-  }, [appliedSearch, sort]);
+  }, [appliedSearch, sort, roleFilter]);
 
   useEffect(() => {
     void load();
@@ -146,22 +157,41 @@ export default function AdminUsersPage() {
         </p>
       </div>
 
-      <div className="flex flex-wrap gap-1.5">
-        {sortTabs.map((tab) => (
-          <button
-            key={tab.value}
-            type="button"
-            onClick={() => setSort(tab.value)}
-            className={cn(
-              "rounded-full px-4 py-2 text-sm font-medium transition-colors",
-              sort === tab.value
-                ? "bg-slate-900 text-white"
-                : "bg-white text-slate-600 ring-1 ring-inset ring-stone-200 hover:text-slate-900",
-            )}
-          >
-            {tab.label}
-          </button>
-        ))}
+      <div className="space-y-2">
+        <div className="flex flex-wrap gap-1.5">
+          {roleTabs.map((tab) => (
+            <button
+              key={tab.value}
+              type="button"
+              onClick={() => setRoleFilter(tab.value)}
+              className={cn(
+                "rounded-full px-4 py-2 text-sm font-medium transition-colors",
+                roleFilter === tab.value
+                  ? "bg-emerald-700 text-white"
+                  : "bg-white text-slate-600 ring-1 ring-inset ring-stone-200 hover:text-slate-900",
+              )}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+        <div className="flex flex-wrap gap-1.5">
+          {sortTabs.map((tab) => (
+            <button
+              key={tab.value}
+              type="button"
+              onClick={() => setSort(tab.value)}
+              className={cn(
+                "rounded-full px-4 py-2 text-sm font-medium transition-colors",
+                sort === tab.value
+                  ? "bg-slate-900 text-white"
+                  : "bg-white text-slate-600 ring-1 ring-inset ring-stone-200 hover:text-slate-900",
+              )}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
       </div>
 
       <form onSubmit={handleSearch} className="flex gap-2">
