@@ -3,6 +3,7 @@ import io
 from datetime import timedelta, timezone
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, UploadFile, status
+from app.config import settings
 from pydantic import ValidationError
 from sqlalchemy import func, or_, select, update
 from sqlalchemy.orm import Session, joinedload, selectinload
@@ -48,6 +49,8 @@ from app.notifications import business_recipient_ids, notify_users
 from app.service_models import NotificationType
 from app.roles import effective_roles, has_role, set_roles
 from app.schemas import (
+    AccountBillingBusinessOut,
+    AccountBillingOut,
     AdminReviewOut,
     AdminStats,
     SiteSettingOut,
@@ -66,6 +69,7 @@ from app.schemas import (
     BusinessReject,
     BusinessVerificationDecision,
     BusinessVerificationOut,
+    BillingStatusOut,
     CityPostCreate,
     CityPostList,
     CityPostOut,
@@ -73,6 +77,7 @@ from app.schemas import (
     CityPostUpdate,
     ClaimDecision,
     ClaimOut,
+    FeaturedStatusOut,
     FeaturedRequestDecision,
     FeaturedRequestOut,
     FeaturedRequestReject,
@@ -2054,6 +2059,115 @@ def list_user_businesses(
     stmt = business_query().where(Business.owner_id == user_id).order_by(Business.updated_at.desc())
     rows = db.execute(stmt).unique().all()
     return [serialize_business(business, avg, count) for business, avg, count in rows]
+
+
+@router.get("/users/{user_id}/billing", response_model=AccountBillingOut)
+def get_user_billing(
+    user_id: int,
+    _: User = Depends(get_current_admin),
+    db: Session = Depends(get_db),
+):
+    user = db.get(User, user_id)
+    if user is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
+    # Reuse account billing shape for admin view.
+    from app.routers.billing import _manual_payment_query, active_subscription_plans
+    plans = active_subscription_plans(db)
+    businesses = (
+        db.scalars(
+            select(Business)
+            .options(joinedload(Business.category), joinedload(Business.city))
+            .where(Business.owner_id == user.id)
+            .order_by(Business.name.asc())
+        )
+        .unique()
+        .all()
+    )
+    business_ids = [business.id for business in businesses]
+    payments_by_business = {}
+    featured_by_business = {}
+    if business_ids:
+        payments = (
+            db.scalars(
+                _manual_payment_query()
+                .where(ManualPayment.business_id.in_(business_ids))
+                .order_by(ManualPayment.created_at.desc())
+            )
+            .unique()
+            .all()
+        )
+        for payment in payments:
+            payments_by_business.setdefault(payment.business_id, []).append(payment)
+        featured_requests = (
+            db.scalars(
+                select(FeaturedRequest)
+                .options(
+                    joinedload(FeaturedRequest.business).joinedload(Business.category),
+                    joinedload(FeaturedRequest.business).joinedload(Business.city),
+                    joinedload(FeaturedRequest.user),
+                )
+                .where(FeaturedRequest.business_id.in_(business_ids))
+                .order_by(FeaturedRequest.created_at.desc())
+            )
+            .unique()
+            .all()
+        )
+        for featured_request in featured_requests:
+            featured_by_business.setdefault(featured_request.business_id, []).append(featured_request)
+
+    items = []
+    for business in businesses:
+        business_payments = payments_by_business.get(business.id, [])
+        latest_payment = business_payments[0] if business_payments else None
+        pending_payment = next((payment for payment in business_payments if payment.status == PaymentStatus.pending), None)
+        business_featured = featured_by_business.get(business.id, [])
+        latest_featured = business_featured[0] if business_featured else None
+        pending_featured = next((request for request in business_featured if request.status == FeaturedRequestStatus.pending), None)
+        items.append(
+            AccountBillingBusinessOut(
+                business=business,
+                article=BillingStatusOut(
+                    business_id=business.id,
+                    is_paid=business.is_paid,
+                    subscription_status=business.subscription_status,
+                    current_period_end=business.subscription_current_period_end,
+                    manual_paid_until=business.manual_paid_until,
+                    article_access_override=business.article_access_override,
+                    article_access_notes=business.article_access_notes,
+                    manual_payment_pending=pending_payment is not None,
+                    latest_manual_payment=latest_payment,
+                    stripe_enabled=False,
+                    plan_name=settings.stripe_plan_name,
+                    has_customer=bool(user.stripe_customer_id),
+                    plans=plans,
+                ),
+                featured=FeaturedStatusOut(
+                    business_id=business.id,
+                    is_featured=business.is_featured,
+                    featured_until=business.featured_until,
+                    pending_request=pending_featured,
+                    latest_request=latest_featured,
+                    stripe_enabled=False,
+                    plan_name=settings.stripe_featured_plan_name,
+                ),
+                manual_payments=business_payments,
+                featured_requests=business_featured,
+            )
+        )
+
+    return AccountBillingOut(
+        has_stripe_customer=bool(user.stripe_customer_id),
+        article_stripe_enabled=False,
+        featured_stripe_enabled=False,
+        article_plan_name=settings.stripe_plan_name,
+        featured_plan_name=settings.stripe_featured_plan_name,
+        active_article_subscriptions=sum(1 for item in items if item.article.is_paid),
+        active_featured_listings=sum(1 for item in items if item.featured.is_featured),
+        pending_payments=sum(1 for p in payments_by_business.values() for item in p if item.status == PaymentStatus.pending)
+        + sum(1 for requests in featured_by_business.values() for item in requests if item.status == FeaturedRequestStatus.pending and item.payment_status == FeaturedPaymentStatus.pending),
+        plans=plans,
+        businesses=items,
+    )
 
 
 @router.patch("/users/{user_id}", response_model=UserOut)

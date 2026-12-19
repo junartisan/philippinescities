@@ -23,7 +23,7 @@ import {
 } from "@/components/ui";
 import { userRoles } from "@/lib/roles";
 import { cn, formatDate } from "@/lib/utils";
-import type { Business, Role, User } from "@/lib/types";
+import type { AccountBilling, Business, Role, User } from "@/lib/types";
 
 const roleLabels: Record<Role, string> = {
   user: "User",
@@ -67,19 +67,30 @@ export function AdminUserDialog({
   const [deleting, setDeleting] = useState(false);
   const [businesses, setBusinesses] = useState<Business[]>([]);
   const [loadingBusinesses, setLoadingBusinesses] = useState(true);
+  const [billing, setBilling] = useState<AccountBilling | null>(null);
+  const [loadingBilling, setLoadingBilling] = useState(true);
 
   useEffect(() => {
     let active = true;
     setLoadingBusinesses(true);
-    api<Business[]>(`/api/admin/users/${user.id}/businesses`)
-      .then((data) => {
-        if (active) setBusinesses(data);
+    setLoadingBilling(true);
+    Promise.all([
+      api<Business[]>(`/api/admin/users/${user.id}/businesses`),
+      api<AccountBilling>(`/api/admin/users/${user.id}/billing`),
+    ])
+      .then(([biz, bill]) => {
+        if (!active) return;
+        setBusinesses(biz);
+        setBilling(bill);
       })
       .catch((err) => {
         if (active) setError((current) => current || errorMessage(err));
       })
       .finally(() => {
-        if (active) setLoadingBusinesses(false);
+        if (active) {
+          setLoadingBusinesses(false);
+          setLoadingBilling(false);
+        }
       });
     return () => {
       active = false;
@@ -396,11 +407,60 @@ export function AdminUserDialog({
                           </p>
                         </div>
                         <Link href={`/admin/businesses/${business.id}`} className={buttonClass("secondary", "sm")}>
-                          <Building2 className="h-4 w-4" /> View
+                          <Building2 className="h-4 w-4" /> Manage
                         </Link>
                       </li>
                     ))}
                   </ul>
+                )}
+              </div>
+
+              <div className="border-t border-stone-100 pt-4">
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <p className="text-sm font-semibold text-slate-900">Billing</p>
+                    <p className="text-xs text-slate-500">Subscriptions and payment requests for this owner.</p>
+                  </div>
+                  {billing ? <Badge tone="stone">{billing.pending_payments} pending</Badge> : null}
+                </div>
+                {loadingBilling ? (
+                  <div className="mt-3 flex items-center gap-2 text-sm text-slate-500">
+                    <Spinner className="h-4 w-4" /> Loading billing...
+                  </div>
+                ) : !billing || billing.businesses.length === 0 ? (
+                  <p className="mt-3 rounded-xl bg-stone-50 px-3 py-2 text-sm text-slate-500">
+                    No billing records for this user.
+                  </p>
+                ) : (
+                  <div className="mt-3 space-y-3">
+                    <div className="grid gap-2 sm:grid-cols-3">
+                      <div className="rounded-xl bg-stone-50 px-3 py-2 text-xs text-slate-600"><span className="font-semibold text-slate-900">{billing.active_article_subscriptions}</span> active article subs</div>
+                      <div className="rounded-xl bg-stone-50 px-3 py-2 text-xs text-slate-600"><span className="font-semibold text-slate-900">{billing.active_featured_listings}</span> active featured</div>
+                      <div className="rounded-xl bg-stone-50 px-3 py-2 text-xs text-slate-600"><span className="font-semibold text-slate-900">{billing.pending_payments}</span> pending payments</div>
+                    </div>
+                    {billing.businesses.map((item) => (
+                      <div key={item.business.id} className="rounded-xl border border-stone-200 p-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <p className="text-sm font-medium text-slate-900">{item.business.name}</p>
+                          <div className="flex flex-wrap gap-1.5">
+                            <Badge tone={item.article.is_paid ? "emerald" : item.article.manual_payment_pending ? "amber" : "stone"}>
+                              {item.article.is_paid ? "Article sub active" : item.article.manual_payment_pending ? "Payment pending" : "No article sub"}
+                            </Badge>
+                            <Badge tone={item.featured.is_featured ? "emerald" : item.featured.pending_request ? "amber" : "stone"}>
+                              {item.featured.is_featured ? "Featured active" : item.featured.pending_request ? "Featured pending" : "Not featured"}
+                            </Badge>
+                          </div>
+                        </div>
+                        <p className="mt-1 text-xs text-slate-500">
+                          Manual paid until: {item.article.manual_paid_until ? formatDate(item.article.manual_paid_until) : "—"} · Featured until: {item.featured.featured_until ? formatDate(item.featured.featured_until) : "—"}
+                        </p>
+                        <div className="mt-2 flex flex-wrap gap-2">
+                          <Link href={`/admin/businesses/${item.business.id}`} className={buttonClass("secondary", "sm")}>Manage subscription</Link>
+                          <Link href="/admin/payments" className={buttonClass("ghost", "sm")}>Payments queue</Link>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
                 )}
               </div>
 
