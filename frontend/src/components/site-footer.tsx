@@ -94,6 +94,9 @@ export function SiteFooter() {
             <Link className="hover:text-emerald-700" href="/privacy-policy">
               Privacy Policy
             </Link>
+            <Link className="hover:text-emerald-700" href="/terms-of-service">
+              Terms of Service
+            </Link>
             <p>Listings and reviews are managed by the community and its admins.</p>
           </div>
         </div>
