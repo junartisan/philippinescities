@@ -13,13 +13,14 @@ import {
   Spinner,
 } from "@/components/ui";
 import { cn } from "@/lib/utils";
-import type { FeaturedPlan, SiteSettings, SubscriptionPlan } from "@/lib/types";
+import type { AdminSiteSettings, FeaturedPlan, SubscriptionPlan } from "@/lib/types";
 import { AdminPaymentsClient } from "../payments/payments-client";
 
-type Tab = "integrations" | "branding" | "payments" | "plans";
+type Tab = "integrations" | "facebook" | "branding" | "payments" | "plans";
 
 const tabs: Array<{ value: Tab; label: string }> = [
   { value: "integrations", label: "Google Analytics & Ads" },
+  { value: "facebook", label: "Facebook login" },
   { value: "branding", label: "Logo & favicon" },
   { value: "payments", label: "Payments" },
   { value: "plans", label: "Subscription plans" },
@@ -31,7 +32,10 @@ export function AdminSettingsClient({ initialTab = "integrations" }: { initialTa
   const searchParams = useSearchParams();
   const tabParam = searchParams.get("tab");
   const tab: Tab =
-    tabParam === "branding" || tabParam === "payments" || tabParam === "plans"
+    tabParam === "branding" ||
+    tabParam === "payments" ||
+    tabParam === "plans" ||
+    tabParam === "facebook"
       ? tabParam
       : initialTab;
 
@@ -41,6 +45,9 @@ export function AdminSettingsClient({ initialTab = "integrations" }: { initialTa
     google_adsense_slot: "",
     site_logo_url: "",
     site_favicon_url: "",
+    facebook_app_id: "",
+    facebook_app_secret: "",
+    facebook_graph_version: "v23.0",
   });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -55,7 +62,7 @@ export function AdminSettingsClient({ initialTab = "integrations" }: { initialTa
   useEffect(() => {
     let active = true;
     Promise.all([
-      api<SiteSettings>("/api/admin/settings"),
+      api<AdminSiteSettings>("/api/admin/settings"),
       api<SubscriptionPlan[]>("/api/admin/subscription-plans").catch(() => [] as SubscriptionPlan[]),
       api<FeaturedPlan[]>("/api/admin/featured-plans").catch(() => [] as FeaturedPlan[]),
     ])
@@ -67,6 +74,9 @@ export function AdminSettingsClient({ initialTab = "integrations" }: { initialTa
           google_adsense_slot: data.google_adsense_slot ?? "",
           site_logo_url: data.site_logo_url ?? "",
           site_favicon_url: data.site_favicon_url ?? "",
+          facebook_app_id: data.facebook_app_id ?? "",
+          facebook_app_secret: data.facebook_app_secret ?? "",
+          facebook_graph_version: data.facebook_graph_version ?? "v23.0",
         });
         setPlans(planData);
         setFeaturedPlans(featuredPlanData);
@@ -127,7 +137,7 @@ export function AdminSettingsClient({ initialTab = "integrations" }: { initialTa
     setError("");
     setNotice("");
     try {
-      const saved = await api<SiteSettings>("/api/admin/settings", {
+      const saved = await api<AdminSiteSettings>("/api/admin/settings", {
         method: "PATCH",
         body: {
           google_analytics_id: form.google_analytics_id.trim() || null,
@@ -135,6 +145,9 @@ export function AdminSettingsClient({ initialTab = "integrations" }: { initialTa
           google_adsense_slot: form.google_adsense_slot.trim() || null,
           site_logo_url: form.site_logo_url.trim() || null,
           site_favicon_url: form.site_favicon_url.trim() || null,
+          facebook_app_id: form.facebook_app_id.trim() || null,
+          facebook_app_secret: form.facebook_app_secret.trim() || null,
+          facebook_graph_version: form.facebook_graph_version.trim() || null,
         },
       });
       setForm({
@@ -143,6 +156,9 @@ export function AdminSettingsClient({ initialTab = "integrations" }: { initialTa
         google_adsense_slot: saved.google_adsense_slot ?? "",
         site_logo_url: saved.site_logo_url ?? "",
         site_favicon_url: saved.site_favicon_url ?? "",
+        facebook_app_id: saved.facebook_app_id ?? "",
+        facebook_app_secret: saved.facebook_app_secret ?? "",
+        facebook_graph_version: saved.facebook_graph_version ?? "v23.0",
       });
       setNotice("Settings saved.");
     } catch (err) {
@@ -222,6 +238,39 @@ export function AdminSettingsClient({ initialTab = "integrations" }: { initialTa
 
       {tab === "payments" ? (
         <AdminPaymentsClient />
+      ) : tab === "facebook" ? (
+        <div className="mx-auto max-w-3xl space-y-4">
+          {error ? <Alert>{error}</Alert> : null}
+          {notice ? <Alert tone="success">{notice}</Alert> : null}
+          <form onSubmit={submit} className="space-y-6 rounded-2xl border border-stone-200 bg-white p-6 shadow-sm">
+            <div>
+              <h3 className="text-base font-semibold text-slate-900">Facebook login</h3>
+              <p className="mt-1 text-sm text-slate-500">
+                Set the Facebook app credentials used by “Continue with Facebook”. Leave blank to fall back to server environment values.
+              </p>
+            </div>
+            <Field label="Facebook App ID" htmlFor="facebook_app_id">
+              <input id="facebook_app_id" className={inputClass} value={form.facebook_app_id} onChange={(e)=>setForm((c)=>({...c,facebook_app_id:e.target.value}))} placeholder="1234567890" />
+            </Field>
+            <Field label="Facebook App Secret" htmlFor="facebook_app_secret" hint="Stored in site settings; only admins can view this page.">
+              <input id="facebook_app_secret" type="password" className={inputClass} value={form.facebook_app_secret} onChange={(e)=>setForm((c)=>({...c,facebook_app_secret:e.target.value}))} placeholder="App secret" />
+            </Field>
+            <Field label="Graph API version" htmlFor="facebook_graph_version" hint="Example: v23.0">
+              <input id="facebook_graph_version" className={inputClass} value={form.facebook_graph_version} onChange={(e)=>setForm((c)=>({...c,facebook_graph_version:e.target.value}))} placeholder="v23.0" />
+            </Field>
+            <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+              <p className="font-semibold">Facebook app checklist</p>
+              <p className="mt-1">Valid OAuth Redirect URI: <code className="rounded bg-white/70 px-1">https://api.philippinescities.com/api/auth/oauth/facebook/callback</code></p>
+              <p className="mt-1">Also set App Domains/Site URL in Facebook and make the app available to users (Live mode or allowed testers) to avoid “feature unavailable”.</p>
+            </div>
+            <div className="flex justify-end">
+              <button type="submit" className={buttonClass("primary")} disabled={saving}>
+                {saving ? <Spinner className="h-4 w-4" /> : null}
+                Save settings
+              </button>
+            </div>
+          </form>
+        </div>
       ) : tab === "plans" ? (
         <div className="mx-auto max-w-3xl space-y-4">
           {error ? <Alert>{error}</Alert> : null}

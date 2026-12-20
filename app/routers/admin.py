@@ -55,6 +55,8 @@ from app.schemas import (
     AccountingSummaryOut,
     AdminReviewOut,
     AdminStats,
+    AdminSiteSettingOut,
+    AdminSiteSettingUpdate,
     SiteSettingOut,
     SiteSettingUpdate,
     AdminUserUpdate,
@@ -113,6 +115,9 @@ SITE_SETTING_KEYS = {
     "google_adsense_slot",
     "site_logo_url",
     "site_favicon_url",
+    "facebook_app_id",
+    "facebook_app_secret",
+    "facebook_graph_version",
 }
 
 
@@ -122,17 +127,17 @@ def _site_settings_map(db: Session) -> dict[str, str | None]:
     return {key: data.get(key) for key in SITE_SETTING_KEYS}
 
 
-@router.get("/settings", response_model=SiteSettingOut)
+@router.get("/settings", response_model=AdminSiteSettingOut)
 def get_site_settings(
     _: User = Depends(get_current_admin),
     db: Session = Depends(get_db),
 ):
-    return SiteSettingOut(**_site_settings_map(db))
+    return AdminSiteSettingOut(**_site_settings_map(db))
 
 
-@router.patch("/settings", response_model=SiteSettingOut)
+@router.patch("/settings", response_model=AdminSiteSettingOut)
 def update_site_settings(
-    payload: SiteSettingUpdate,
+    payload: AdminSiteSettingUpdate,
     _: User = Depends(get_current_admin),
     db: Session = Depends(get_db),
 ):
@@ -151,7 +156,7 @@ def update_site_settings(
             setting.value = value
             db.add(setting)
     db.commit()
-    return SiteSettingOut(**_site_settings_map(db))
+    return AdminSiteSettingOut(**_site_settings_map(db))
 
 PLAN_DEFAULTS = [
     {"key": "monthly", "name": "Monthly subscription", "interval": "monthly", "amount_php": 0},

@@ -436,25 +436,26 @@ def _frontend_redirect(**params: str) -> RedirectResponse:
 
 
 @router.get("/oauth/providers", response_model=OAuthProviders)
-def oauth_providers():
-    return enabled_providers()
+def oauth_providers(db: Session = Depends(get_db)):
+    return enabled_providers(db)
 
 
 @router.get("/oauth/{provider}/start")
 def oauth_start(
     provider: str,
     next: str = Query(default="/dashboard", max_length=500),
+    db: Session = Depends(get_db),
 ):
     if provider not in {"google", "facebook"}:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Unknown provider")
-    if not provider_configured(provider):
+    if not provider_configured(provider, db):
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="This sign-in provider is not configured",
         )
     state = create_oauth_state(provider, safe_next_path(next))
     try:
-        url = authorization_url(provider, state)
+        url = authorization_url(provider, state, db)
     except OAuthFlowError as exc:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -473,7 +474,7 @@ def oauth_callback(
 ):
     if provider not in {"google", "facebook"}:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Unknown provider")
-    if not provider_configured(provider):
+    if not provider_configured(provider, db):
         return _frontend_redirect(error="provider_unavailable")
     if error:
         return _frontend_redirect(
@@ -486,7 +487,7 @@ def oauth_callback(
     except HTTPException:
         return _frontend_redirect(error="invalid_state")
     try:
-        profile = fetch_oauth_profile(provider, code)
+        profile = fetch_oauth_profile(provider, code, db)
         user = resolve_oauth_user(db, provider, profile)
     except OAuthFlowError as exc:
         return _frontend_redirect(error=exc.code)

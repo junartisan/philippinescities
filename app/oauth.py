@@ -12,7 +12,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.config import settings
-from app.models import User, UserRole, utcnow
+from app.models import SiteSetting, User, UserRole, utcnow
 from app.security import hash_password
 
 GOOGLE_AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
@@ -37,18 +37,36 @@ class OAuthFlowError(Exception):
         super().__init__(code)
 
 
-def provider_configured(provider: str) -> bool:
+def _site_setting(db: Session | None, key: str) -> str | None:
+    if db is None:
+        return None
+    row = db.get(SiteSetting, key)
+    if row is None or row.value is None:
+        return None
+    value = row.value.strip()
+    return value or None
+
+
+def facebook_oauth_config(db: Session | None = None) -> dict[str, str | None]:
+    app_id = _site_setting(db, "facebook_app_id") or settings.facebook_app_id
+    app_secret = _site_setting(db, "facebook_app_secret") or settings.facebook_app_secret
+    graph_version = _site_setting(db, "facebook_graph_version") or settings.facebook_graph_version or "v23.0"
+    return {"app_id": app_id, "app_secret": app_secret, "graph_version": graph_version}
+
+
+def provider_configured(provider: str, db: Session | None = None) -> bool:
     if provider == "google":
         return bool(settings.google_client_id and settings.google_client_secret)
     if provider == "facebook":
-        return bool(settings.facebook_app_id and settings.facebook_app_secret)
+        cfg = facebook_oauth_config(db)
+        return bool(cfg["app_id"] and cfg["app_secret"])
     return False
 
 
-def enabled_providers() -> dict[str, bool]:
+def enabled_providers(db: Session | None = None) -> dict[str, bool]:
     return {
-        "google": provider_configured("google"),
-        "facebook": provider_configured("facebook"),
+        "google": provider_configured("google", db),
+        "facebook": provider_configured("facebook", db),
     }
 
 
@@ -145,7 +163,7 @@ def read_oauth_phone_token(token: str) -> int:
         ) from exc
 
 
-def authorization_url(provider: str, state: str) -> str:
+def authorization_url(provider: str, state: str, db: Session | None = None) -> str:
     redirect_uri = _provider_redirect_uri(provider)
     if provider == "google":
         query = urlencode(
@@ -160,16 +178,17 @@ def authorization_url(provider: str, state: str) -> str:
         )
         return f"{GOOGLE_AUTH_URL}?{query}"
     if provider == "facebook":
+        cfg = facebook_oauth_config(db)
         query = urlencode(
             {
-                "client_id": settings.facebook_app_id,
+                "client_id": cfg["app_id"] or "",
                 "redirect_uri": redirect_uri,
                 "response_type": "code",
                 "scope": "email,public_profile",
                 "state": state,
             }
         )
-        return f"{FACEBOOK_DIALOG_URL.format(version=settings.facebook_graph_version)}?{query}"
+        return f"{FACEBOOK_DIALOG_URL.format(version=cfg["graph_version"] or "v23.0")}?{query}"
     raise OAuthFlowError("provider_unavailable")
 
 
@@ -221,15 +240,16 @@ def _google_profile(code: str) -> OAuthProfile:
     )
 
 
-def _facebook_profile(code: str) -> OAuthProfile:
-    version = settings.facebook_graph_version
+def _facebook_profile(code: str, db: Session | None = None) -> OAuthProfile:
+    cfg = facebook_oauth_config(db)
+    version = cfg["graph_version"] or "v23.0"
     try:
         with httpx.Client(timeout=15) as client:
             token_response = client.get(
                 FACEBOOK_TOKEN_URL.format(version=version),
                 params={
-                    "client_id": settings.facebook_app_id,
-                    "client_secret": settings.facebook_app_secret,
+                    "client_id": cfg["app_id"],
+                    "client_secret": cfg["app_secret"],
                     "redirect_uri": _provider_redirect_uri("facebook"),
                     "code": code,
                 },
@@ -270,11 +290,11 @@ def _facebook_profile(code: str) -> OAuthProfile:
     )
 
 
-def fetch_oauth_profile(provider: str, code: str) -> OAuthProfile:
+def fetch_oauth_profile(provider: str, code: str, db: Session | None = None) -> OAuthProfile:
     if provider == "google":
         return _google_profile(code)
     if provider == "facebook":
-        return _facebook_profile(code)
+        return _facebook_profile(code, db)
     raise OAuthFlowError("provider_unavailable")
 
 

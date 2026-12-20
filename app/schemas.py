@@ -1349,3 +1349,23 @@ class SiteSettingUpdate(StrictModel):
             return None
         value = value.strip()
         return value or None
+
+
+class AdminSiteSettingOut(SiteSettingOut):
+    facebook_app_id: str | None = None
+    facebook_app_secret: str | None = None
+    facebook_graph_version: str | None = None
+
+
+class AdminSiteSettingUpdate(SiteSettingUpdate):
+    facebook_app_id: str | None = Field(default=None, max_length=255)
+    facebook_app_secret: str | None = Field(default=None, max_length=255)
+    facebook_graph_version: str | None = Field(default=None, max_length=20)
+
+    @field_validator("facebook_app_id", "facebook_app_secret", "facebook_graph_version")
+    @classmethod
+    def _clean_fb(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        value = value.strip()
+        return value or None

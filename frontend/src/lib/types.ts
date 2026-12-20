@@ -306,6 +306,12 @@ export interface SiteSettings {
   site_favicon_url: string | null;
 }
 
+export interface AdminSiteSettings extends SiteSettings {
+  facebook_app_id: string | null;
+  facebook_app_secret: string | null;
+  facebook_graph_version: string | null;
+}
+
 export interface ArticleBusiness extends BusinessBrief {
   logo_url: string | null;
   category: Category;
