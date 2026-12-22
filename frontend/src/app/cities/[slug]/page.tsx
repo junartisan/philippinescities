@@ -24,6 +24,7 @@ export default async function CityDetailPage({ params }: Props) {
 
   return (
     <CityClient
+      key={city.slug}
       initialCity={city}
       initialBusinesses={businessList?.items ?? []}
       initialPosts={postList?.items ?? []}
