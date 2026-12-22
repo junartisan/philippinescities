@@ -88,8 +88,8 @@ export function ServicesAdminClient() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notes, setNotes] = useState<Record<string, string>>({});
-  const [notifyTarget, setNotifyTarget] = useState<"broadcast" | "email">(
-    "broadcast",
+  const [notifyTarget, setNotifyTarget] = useState<"broadcast" | "owners" | "email">(
+    "owners",
   );
   const [notifyEmail, setNotifyEmail] = useState("");
   const [notifyTitle, setNotifyTitle] = useState("");
@@ -238,6 +238,8 @@ export function ServicesAdminClient() {
       };
       if (notifyTarget === "broadcast") {
         body.broadcast_providers = true;
+      } else if (notifyTarget === "owners") {
+        body.broadcast_business_owners = true;
       } else {
         body.email = notifyEmail.trim();
       }
@@ -653,8 +655,8 @@ export function ServicesAdminClient() {
               Send a notification
             </h3>
             <p className="mt-1 text-sm text-slate-500">
-              Message a single provider by email or broadcast to every active
-              provider. Notifications appear in their service account.
+              Message business owners by in-app notification and email, or target
+              providers by email/broadcast. Notifications appear in their account.
             </p>
           </div>
 
@@ -672,23 +674,24 @@ export function ServicesAdminClient() {
                 className={selectClass}
                 value={notifyTarget}
                 onChange={(event) =>
-                  setNotifyTarget(event.target.value as "broadcast" | "email")
+                  setNotifyTarget(event.target.value as "broadcast" | "owners" | "email")
                 }
               >
+                <option value="owners">All business owners</option>
                 <option value="broadcast">All active providers</option>
-                <option value="email">One provider (by email)</option>
+                <option value="email">One user (by email)</option>
               </select>
             </label>
             {notifyTarget === "email" ? (
               <label className="text-sm font-medium text-slate-700">
-                Provider email
+                User email
                 <input
                   type="email"
                   required
                   className={inputClass}
                   value={notifyEmail}
                   onChange={(event) => setNotifyEmail(event.target.value)}
-                  placeholder="provider@example.com"
+                  placeholder="user@example.com"
                 />
               </label>
             ) : null}

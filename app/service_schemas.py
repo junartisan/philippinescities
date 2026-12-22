@@ -334,6 +334,7 @@ class NotificationSend(ServiceBaseModel):
     user_id: int | None = None
     email: str | None = Field(default=None, max_length=255)
     broadcast_providers: bool = False
+    broadcast_business_owners: bool = False
     title: str = Field(min_length=3, max_length=200)
     body: str = Field(min_length=3, max_length=4000)
     link: str | None = Field(default=None, max_length=500)

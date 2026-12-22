@@ -5,8 +5,9 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session, joinedload
 
 from app.database import get_db
+from app.notifications import notify_users
 from app.deps import get_current_admin
-from app.models import User, utcnow
+from app.models import Business, User, utcnow
 from app.routers.services import _booking_out, _card_out, _notify
 from app.service_models import (
     Booking,
@@ -256,6 +257,15 @@ def send_service_notification(
                 )
             )
         )
+    elif payload.broadcast_business_owners:
+        recipients = list(
+            db.scalars(
+                select(User.id)
+                .join(Business, Business.owner_id == User.id)
+                .where(User.is_active.is_(True))
+                .distinct()
+            )
+        )
     elif payload.user_id is not None:
         target = db.get(User, payload.user_id)
         if target is None:
@@ -277,7 +287,7 @@ def send_service_notification(
     else:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail="Provide a user_id, an email, or enable broadcast_providers",
+            detail="Provide a user_id, an email, or enable a broadcast option",
         )
 
     if not recipients:
@@ -286,14 +296,14 @@ def send_service_notification(
             detail="No recipients matched",
         )
 
-    for user_id in recipients:
-        _notify(
-            db,
-            user_id,
-            type=NotificationType.admin_message,
-            title=payload.title,
-            body=payload.body,
-            link=payload.link,
-        )
+    notify_users(
+        db,
+        recipients,
+        type=NotificationType.admin_message,
+        title=payload.title,
+        body=payload.body,
+        link=payload.link,
+        email=True,
+    )
     db.commit()
     return NotificationSendResult(recipients=len(recipients))
