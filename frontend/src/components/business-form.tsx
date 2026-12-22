@@ -448,6 +448,17 @@ export function BusinessForm({ business, adminMode = false }: { business?: Busin
   return (
     <form onSubmit={handleSubmit} className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
       <div className="space-y-6">
+        <div className="flex flex-col gap-3 rounded-2xl border border-stone-200 bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="text-sm font-semibold text-slate-900">{business ? "Edit listing" : "New listing"}</p>
+            <p className="mt-1 text-xs text-slate-500">Make your changes, then save.</p>
+          </div>
+          <button type="submit" className={buttonClass("primary")} disabled={saving || optionsLoading || allowed.size === 0}>
+            {saving ? <Spinner className="h-4 w-4" /> : <Save className="h-4 w-4" />}
+            {business ? "Save changes" : "Submit listing"}
+          </button>
+        </div>
+
         {created ? <Alert tone="success">Listing submitted. You can now add photos, team members, and more details.</Alert> : null}
         {saved ? <Alert tone="success">Changes saved.</Alert> : null}
         {adminMode ? <Alert tone="info">Admin edit mode: all listing fields are enabled.</Alert> : null}
