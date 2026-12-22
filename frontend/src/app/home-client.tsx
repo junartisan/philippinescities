@@ -129,38 +129,68 @@ export default function HomePage({
           </Link>
         </div>
 
-        <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {loading
-            ? Array.from({ length: 8 }).map((_, index) => (
+            ? Array.from({ length: 6 }).map((_, index) => (
                 <div
                   key={index}
-                  className="h-24 animate-pulse rounded-2xl border border-stone-200 bg-white"
+                  className="h-36 animate-pulse rounded-2xl border border-stone-200 bg-white"
                 />
               ))
-            : categories.slice(0, 8).map((category) => {
-                const accent = accentFor(category.id);
-                return (
-                  <Link
-                    key={category.id}
-                    href={`/categories/${category.slug}`}
-                    className="group flex items-center gap-3 rounded-2xl border border-stone-200 bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:border-emerald-200 hover:shadow-md"
-                  >
-                    <span
-                      className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${accent.tile}`}
+            : categories
+                .filter((category) => category.parent_id === null)
+                .slice(0, 6)
+                .map((parent) => {
+                  const accent = accentFor(parent.id);
+                  const children = categories.filter((category) => category.parent_id === parent.id);
+                  return (
+                    <div
+                      key={parent.id}
+                      className="rounded-2xl border border-stone-200 bg-white p-4 shadow-sm transition hover:border-emerald-200 hover:shadow-md"
                     >
-                      <CategoryIcon slug={category.slug} className="h-5 w-5" />
-                    </span>
-                    <span className="min-w-0">
-                      <span className="block truncate text-sm font-semibold text-slate-900 group-hover:text-emerald-700">
-                        {category.name}
-                      </span>
-                      <span className="mt-0.5 line-clamp-1 block text-xs text-slate-500">
-                        {category.description ?? "Explore local listings"}
-                      </span>
-                    </span>
-                  </Link>
-                );
-              })}
+                      <div className="flex items-start gap-3">
+                        <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${accent.tile}`}>
+                          <CategoryIcon slug={parent.slug} className="h-5 w-5" />
+                        </span>
+                        <div className="min-w-0">
+                          <Link href={`/categories/${parent.slug}`} className="block truncate text-sm font-semibold text-slate-900 hover:text-emerald-700">
+                            {parent.name}
+                          </Link>
+                          <p className="mt-0.5 line-clamp-2 text-xs text-slate-500">
+                            {parent.description ?? "Explore local listings"}
+                          </p>
+                        </div>
+                      </div>
+                      {children.length > 0 ? (
+                        <div className="mt-3 flex flex-wrap gap-1.5">
+                          {children.slice(0, 5).map((child) => (
+                            <Link
+                              key={child.id}
+                              href={`/categories/${child.slug}`}
+                              className="inline-flex items-center rounded-full border border-stone-200 bg-stone-50 px-2.5 py-1 text-xs font-medium text-slate-600 transition hover:border-emerald-200 hover:bg-white hover:text-emerald-700"
+                            >
+                              {child.name}
+                            </Link>
+                          ))}
+                          {children.length > 5 ? (
+                            <Link
+                              href={`/categories/${parent.slug}`}
+                              className="inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium text-emerald-700 hover:text-emerald-800"
+                            >
+                              +{children.length - 5} more
+                            </Link>
+                          ) : null}
+                        </div>
+                      ) : (
+                        <div className="mt-3">
+                          <Link href={`/categories/${parent.slug}`} className="text-xs font-medium text-emerald-700 hover:text-emerald-800">
+                            Browse listings →
+                          </Link>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
         </div>
       </section>
 
