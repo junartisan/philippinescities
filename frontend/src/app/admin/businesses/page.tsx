@@ -11,6 +11,7 @@ import {
   ArrowRight,
   Check,
   CreditCard,
+  Pencil,
   Search,
   Store,
   X,
@@ -302,13 +303,22 @@ export default function AdminBusinessesPage() {
 
                 <div className="flex flex-wrap items-center gap-2 lg:justify-end">
                   {isAdmin ? (
-                    <Link
-                      href={`/admin/businesses/${business.id}`}
-                      className={buttonClass("secondary", "sm")}
-                    >
-                      <CreditCard className="h-3.5 w-3.5" />
-                      Subscription
-                    </Link>
+                    <>
+                      <Link
+                        href={`/admin/businesses/${business.id}`}
+                        className={buttonClass("secondary", "sm")}
+                      >
+                        <CreditCard className="h-3.5 w-3.5" />
+                        Subscription
+                      </Link>
+                      <Link
+                        href={`/admin/businesses/${business.id}/edit`}
+                        className={buttonClass("secondary", "sm")}
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                        Edit
+                      </Link>
+                    </>
                   ) : null}
                   <Link
                     href={`/businesses/${business.slug}`}

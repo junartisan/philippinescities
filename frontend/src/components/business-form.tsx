@@ -137,8 +137,8 @@ function formFromBusiness(business: Business): FormState {
   };
 }
 
-function editableFields(business?: Business): Set<EditableField> {
-  if (!business) return new Set(ALL_FIELDS);
+function editableFields(business?: Business, adminMode?: boolean): Set<EditableField> {
+  if (!business || adminMode) return new Set(ALL_FIELDS);
   if (business.my_role === "owner") return new Set(ALL_FIELDS);
   if (business.my_role === "corporate_admin") {
     return new Set(
@@ -182,7 +182,7 @@ function isHttpUrl(value: string) {
 
 type CheckItem = { label: string; done: boolean; hint: string };
 
-export function BusinessForm({ business }: { business?: Business }) {
+export function BusinessForm({ business, adminMode = false }: { business?: Business; adminMode?: boolean }) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const requestedCategoryId = searchParams.get("category_id") ?? "";
@@ -203,7 +203,7 @@ export function BusinessForm({ business }: { business?: Business }) {
   const [notice, setNotice] = useState("");
   const [saving, setSaving] = useState(false);
   const [draftRestored, setDraftRestored] = useState(false);
-  const allowed = editableFields(business);
+  const allowed = editableFields(business, adminMode);
   const can = (field: EditableField) => allowed.has(field);
   const selectedCity = cities.find(
     (city) => String(city.id) === form.city_id,
@@ -423,7 +423,11 @@ export function BusinessForm({ business }: { business?: Business }) {
           body: payload,
         });
         setForm(formFromBusiness(updated));
-        router.replace(`/dashboard/listings/${business.id}/edit?saved=1`);
+        router.replace(
+          adminMode
+            ? `/admin/businesses/${business.id}/edit?saved=1`
+            : `/dashboard/listings/${business.id}/edit?saved=1`,
+        );
       } else {
         const createdBusiness = await api<Business>("/api/businesses", {
           method: "POST",
@@ -446,6 +450,7 @@ export function BusinessForm({ business }: { business?: Business }) {
       <div className="space-y-6">
         {created ? <Alert tone="success">Listing submitted. You can now add photos, team members, and more details.</Alert> : null}
         {saved ? <Alert tone="success">Changes saved.</Alert> : null}
+        {adminMode ? <Alert tone="info">Admin edit mode: all listing fields are enabled.</Alert> : null}
         {notice && !created && !saved ? <Alert tone={draftRestored ? "warning" : "info"}>{notice}</Alert> : null}
         {error ? <Alert>{error}</Alert> : null}
 
@@ -458,7 +463,7 @@ export function BusinessForm({ business }: { business?: Business }) {
           </Alert>
         ) : null}
 
-        {business && business.my_role && business.my_role !== "owner" ? (
+        {business && business.my_role && business.my_role !== "owner" && !adminMode ? (
           <Alert tone="info">
             Your {roleLabel(business.my_role)} access can update only the fields enabled below.
           </Alert>
@@ -474,7 +479,7 @@ export function BusinessForm({ business }: { business?: Business }) {
               </div>
             </div>
             <div className="mt-5">
-              <Field label="Parent brand" htmlFor="parent_id" hint="Only approved parent brands you manage can be selected.">
+              <Field label="Parent brand" htmlFor="parent_id" hint={adminMode ? "Admins can set a parent brand for this listing." : "Only approved parent brands you manage can be selected."}>
                 <select id="parent_id" className={selectClass} value={form.parent_id} onChange={(event) => update("parent_id", event.target.value)} disabled={optionsLoading}>
                   <option value="">No parent brand</option>
                   {brands.map((brand) => (
@@ -661,7 +666,7 @@ export function BusinessForm({ business }: { business?: Business }) {
         ) : null}
 
         <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-          <Link href="/dashboard/listings" className={buttonClass("secondary")}>Cancel</Link>
+          <Link href={adminMode && business ? `/admin/businesses/${business.id}` : "/dashboard/listings"} className={buttonClass("secondary")}>Cancel</Link>
           <button type="submit" className={buttonClass("primary")} disabled={saving || optionsLoading || allowed.size === 0}>
             {saving ? <Spinner className="h-4 w-4" /> : <Save className="h-4 w-4" />}
             {business ? "Save changes" : "Submit listing"}

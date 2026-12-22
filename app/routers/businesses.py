@@ -804,8 +804,9 @@ def update_business(
     if business is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Business not found")
 
+    admin_override = has_role(user, UserRole.admin)
     role = business_access_role(db, user, business)
-    if role is None:
+    if role is None and not admin_override:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="You can only update listings you manage",
@@ -813,7 +814,7 @@ def update_business(
 
     data = payload.model_dump(exclude_unset=True)
     if "parent_id" in data:
-        if not can_change_parent(db, user, business):
+        if not admin_override and not can_change_parent(db, user, business):
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Only the owner can change the parent brand",
@@ -821,7 +822,7 @@ def update_business(
         parent_error = validate_business_parent(db, business.id, data["parent_id"])
         if parent_error:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=parent_error)
-    if not can_edit_business_fields(db, user, business, set(data) - {"parent_id"}):
+    if not admin_override and not can_edit_business_fields(db, user, business, set(data) - {"parent_id"}):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Your role cannot edit one or more of these fields",
