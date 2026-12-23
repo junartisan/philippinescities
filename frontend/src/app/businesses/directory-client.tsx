@@ -385,91 +385,38 @@ export function DirectoryClient({
           ) : null}
         </form>
 
-        {!loading ? (
-          <div className="mt-5 space-y-3">
-            <div className="flex flex-wrap items-center gap-2">
+        {!loading ? (() => {
+          const selectedParentId =
+            selectedCategory?.parent_id ?? selectedCategory?.id ?? null;
+          const relatedChildren =
+            selectedParentId === null
+              ? []
+              : categories.filter((category) => category.parent_id === selectedParentId);
+          if (relatedChildren.length === 0) return null;
+          return (
+            <div className="mt-5 flex flex-wrap items-center gap-2">
               <span className="text-xs font-semibold uppercase tracking-wide text-slate-400">
-                Browse categories:
+                Related categories:
               </span>
-              {categories
-                .filter((category) => category.parent_id === null)
-                .slice(0, 12)
-                .map((category) => (
-                  <Link
-                    key={category.id}
-                    href={categoryHref(category.id)}
-                    onClick={(event) => handleCategoryClick(event, category.id)}
-                    aria-current={
-                      filters.categoryId === String(category.id)
-                        ? "true"
-                        : undefined
-                    }
-                    className={cn(
-                      "rounded-full border px-3 py-1.5 text-xs font-medium transition",
-                      filters.categoryId === String(category.id)
-                        ? "border-emerald-300 bg-emerald-50 text-emerald-700"
-                        : "border-stone-200 bg-white text-slate-600 hover:border-emerald-200 hover:text-emerald-700",
-                    )}
-                  >
-                    {category.name}
-                  </Link>
-                ))}
+              {relatedChildren.map((category) => (
+                <Link
+                  key={category.id}
+                  href={categoryHref(category.id)}
+                  onClick={(event) => handleCategoryClick(event, category.id)}
+                  aria-current={filters.categoryId === String(category.id) ? "true" : undefined}
+                  className={cn(
+                    "rounded-full border px-3 py-1.5 text-xs font-medium transition",
+                    filters.categoryId === String(category.id)
+                      ? "border-emerald-300 bg-emerald-50 text-emerald-700"
+                      : "border-stone-200 bg-white text-slate-600 hover:border-emerald-200 hover:text-emerald-700",
+                  )}
+                >
+                  {category.name}
+                </Link>
+              ))}
             </div>
-            {(() => {
-              const selectedParentId =
-                selectedCategory?.parent_id ?? selectedCategory?.id ?? null;
-              const relatedParent =
-                selectedCategory?.parent_id != null
-                  ? categories.find((c) => c.id === selectedCategory.parent_id) ?? null
-                  : selectedCategory?.parent_id === null
-                    ? selectedCategory
-                    : null;
-              const relatedChildren =
-                selectedParentId === null
-                  ? []
-                  : categories.filter((category) => category.parent_id === selectedParentId);
-              if (relatedChildren.length === 0) return null;
-              return (
-                <div className="flex flex-wrap items-center gap-2 rounded-xl border border-stone-100 bg-stone-50 px-3 py-3">
-                  <span className="text-xs font-semibold uppercase tracking-wide text-slate-400">
-                    {relatedParent ? `${relatedParent.name}:` : "Related categories:"}
-                  </span>
-                  {relatedParent ? (
-                    <Link
-                      href={categoryHref(relatedParent.id)}
-                      onClick={(event) => handleCategoryClick(event, relatedParent.id)}
-                      aria-current={filters.categoryId === String(relatedParent.id) ? "true" : undefined}
-                      className={cn(
-                        "rounded-full border px-3 py-1.5 text-xs font-medium transition",
-                        filters.categoryId === String(relatedParent.id)
-                          ? "border-emerald-300 bg-emerald-50 text-emerald-700"
-                          : "border-stone-200 bg-white text-slate-600 hover:border-emerald-200 hover:text-emerald-700",
-                      )}
-                    >
-                      All {relatedParent.name}
-                    </Link>
-                  ) : null}
-                  {relatedChildren.map((category) => (
-                    <Link
-                      key={category.id}
-                      href={categoryHref(category.id)}
-                      onClick={(event) => handleCategoryClick(event, category.id)}
-                      aria-current={filters.categoryId === String(category.id) ? "true" : undefined}
-                      className={cn(
-                        "rounded-full border px-3 py-1.5 text-xs font-medium transition",
-                        filters.categoryId === String(category.id)
-                          ? "border-emerald-300 bg-emerald-50 text-emerald-700"
-                          : "border-stone-200 bg-white text-slate-600 hover:border-emerald-200 hover:text-emerald-700",
-                      )}
-                    >
-                      {category.name}
-                    </Link>
-                  ))}
-                </div>
-              );
-            })()}
-          </div>
-        ) : null}
+          );
+        })() : null}
 
         {error ? (
           <div className="mt-6">
