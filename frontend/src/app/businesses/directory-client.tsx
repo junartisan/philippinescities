@@ -484,13 +484,21 @@ export function DirectoryClient({
               title="No businesses match those filters"
               description="Try a different category or city, or reset the filters to see everything."
               action={
-                <button
-                  type="button"
-                  onClick={resetFilters}
-                  className={buttonClass("secondary", "sm")}
-                >
-                  Reset filters
-                </button>
+                <div className="flex flex-wrap items-center justify-center gap-3">
+                  <button
+                    type="button"
+                    onClick={resetFilters}
+                    className={buttonClass("secondary", "sm")}
+                  >
+                    Reset filters
+                  </button>
+                  <Link
+                    href={addBusinessHref}
+                    className={buttonClass("primary", "sm")}
+                  >
+                    Add your business
+                  </Link>
+                </div>
               }
             />
           </div>
