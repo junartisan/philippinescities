@@ -1,8 +1,30 @@
+import time
+
 from sqlalchemy import inspect
 from sqlalchemy.engine import Engine
+from sqlalchemy.exc import OperationalError
 
 
 def ensure_schema(engine: Engine) -> None:
+    for attempt in range(6):
+        try:
+            if engine.dialect.name == "postgresql":
+                with engine.connect() as lock_connection:
+                    lock_connection.exec_driver_sql("SELECT pg_advisory_lock(784512345)")
+                    try:
+                        _ensure_schema_unlocked(engine)
+                    finally:
+                        lock_connection.exec_driver_sql("SELECT pg_advisory_unlock(784512345)")
+            else:
+                _ensure_schema_unlocked(engine)
+            return
+        except OperationalError as exc:
+            if attempt == 5 or "deadlock" not in str(exc).lower():
+                raise
+            time.sleep(1 + attempt)
+
+
+def _ensure_schema_unlocked(engine: Engine) -> None:
     inspector = inspect(engine)
     timestamp_type = (
         "TIMESTAMP WITH TIME ZONE" if engine.dialect.name == "postgresql" else "DATETIME"
