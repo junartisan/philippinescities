@@ -220,7 +220,7 @@ def _context_business(
         branches=[_brief(branch) for branch in branches],
         my_role=role,
         include_internal=include_internal,
-        category_limit=20 if has_any_role(user, (UserRole.admin,)) else business_category_limit(db, business),
+        category_limit=20 if (user is not None and has_any_role(user, (UserRole.admin,))) else business_category_limit(db, business),
     )
 
 
