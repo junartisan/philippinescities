@@ -64,6 +64,39 @@ export function DirectoryClient({
   );
   const [loading, setLoading] = useState(!initialBusinessList);
   const [error, setError] = useState("");
+  const searchParamsKey = searchParams.toString();
+  const lastUrlSearch = useRef(searchParams.get("search") ?? "");
+
+  useEffect(() => {
+    if (!initialBusinessList) return;
+    setData(initialBusinessList);
+    setLoading(false);
+    setError("");
+  }, [initialBusinessList]);
+
+  useEffect(() => {
+    const nextSearch = searchParams.get("search") ?? "";
+    const nextCategoryId = searchParams.get("category_id") ?? "";
+    const nextCityId = searchParams.get("city_id") ?? "";
+    const nextPage = Math.max(1, Number(searchParams.get("page") ?? "1") || 1);
+    if (nextSearch !== lastUrlSearch.current) {
+      lastUrlSearch.current = nextSearch;
+      setSearchInput(nextSearch);
+    }
+    setFilters((previous) =>
+      previous.search === nextSearch &&
+      previous.categoryId === nextCategoryId &&
+      previous.cityId === nextCityId &&
+      previous.page === nextPage
+        ? previous
+        : {
+            search: nextSearch,
+            categoryId: nextCategoryId,
+            cityId: nextCityId,
+            page: nextPage,
+          },
+    );
+  }, [searchParams, searchParamsKey]);
 
   useEffect(() => {
     if (hasInitialOptions.current) {
