@@ -14,6 +14,7 @@ from app.models import (
     Article,
     ArticleAccessOverride,
     ArticleType,
+    BillingInterval,
     BlogCategory,
     BlogContributorProfile,
     BlogContributorStatus,
@@ -159,9 +160,11 @@ def update_site_settings(
     return AdminSiteSettingOut(**_site_settings_map(db))
 
 PLAN_DEFAULTS = [
-    {"key": "monthly", "name": "Monthly subscription", "max_categories": 3, "interval": "monthly", "amount_php": 0},
-    {"key": "yearly", "name": "Yearly subscription", "max_categories": 5, "interval": "yearly", "amount_php": 0},
+    {"key": "basic", "name": "Basic", "max_categories": 1, "interval": "monthly", "amount_php": 0},
+    {"key": "standard", "name": "Standard", "max_categories": 3, "interval": "monthly", "amount_php": 0},
+    {"key": "premium", "name": "Premium", "max_categories": 5, "interval": "monthly", "amount_php": 0},
 ]
+PLAN_ORDER = ["basic", "standard", "premium"]
 
 
 def ensure_subscription_plans(db: Session) -> list[SubscriptionPlan]:
@@ -181,7 +184,9 @@ def ensure_subscription_plans(db: Session) -> list[SubscriptionPlan]:
         db.commit()
         for plan in existing.values():
             db.refresh(plan)
-    return [existing["monthly"], existing["yearly"]]
+    return [existing[key] for key in PLAN_ORDER if key in existing] + [
+        plan for key, plan in existing.items() if key not in PLAN_ORDER
+    ]
 
 
 @router.get("/subscription-plans", response_model=list[SubscriptionPlanOut])
@@ -1306,7 +1311,8 @@ def approve_manual_payment(
             detail="This listing already has an active Stripe subscription",
         )
 
-    default_days = 365 if payment.plan_key == "yearly" else 30
+    plan = next((p for p in ensure_subscription_plans(db) if p.key == payment.plan_key), None)
+    default_days = 365 if (plan and plan.interval == BillingInterval.yearly) or payment.plan_key == "yearly" else 30
     paid_until = payload.paid_until or (utcnow() + timedelta(days=default_days))
     if paid_until.tzinfo is None:
         paid_until = paid_until.replace(tzinfo=timezone.utc)
@@ -1325,7 +1331,7 @@ def approve_manual_payment(
     payment.reviewed_at = reviewed_at
     payment.paid_until = paid_until
     business.manual_paid_until = paid_until
-    business.subscription_plan_key = payment.plan_key or "monthly"
+    business.subscription_plan_key = payment.plan_key or "basic"
     business.article_access_override = ArticleAccessOverride.approved
     business.article_access_notes = payload.admin_notes
 

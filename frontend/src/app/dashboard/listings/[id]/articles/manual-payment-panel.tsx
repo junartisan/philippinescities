@@ -41,7 +41,7 @@ export function ManualPaymentPanel({
   onSubmitted: (message: string) => Promise<void>;
 }) {
   const [method, setMethod] = useState<PaymentMethod>("cash");
-  const [planKey, setPlanKey] = useState<string>("monthly");
+  const [planKey, setPlanKey] = useState<string>("basic");
   const [reference, setReference] = useState("");
   const [notes, setNotes] = useState("");
   const [busy, setBusy] = useState(false);
@@ -219,11 +219,11 @@ export function ManualPaymentPanel({
 
           <form onSubmit={submit} className="mt-5 space-y-4">
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Subscription plan" htmlFor="manual-plan" hint={selectedPlan ? `Amount: PHP ${selectedPlan.amount_php.toLocaleString()} / ${selectedPlan.interval}` : "Choose monthly or yearly."}>
+              <Field label="Subscription plan" htmlFor="manual-plan" hint={selectedPlan ? `PHP ${selectedPlan.amount_php.toLocaleString()} / ${selectedPlan.interval} · up to ${selectedPlan.max_categories} listing categories` : "Choose a subscription tier."}>
                 <select id="manual-plan" className={selectClass} value={selectedPlan?.key ?? planKey} onChange={(e)=>setPlanKey(e.target.value)}>
-                  {plans.length === 0 ? <option value="monthly">Monthly</option> : null}
+                  {plans.length === 0 ? <option value="basic">Basic</option> : null}
                   {plans.map((plan) => (
-                    <option key={plan.key} value={plan.key}>{plan.name} (PHP {plan.amount_php.toLocaleString()} / {plan.interval})</option>
+                    <option key={plan.key} value={plan.key}>{plan.name} — PHP {plan.amount_php.toLocaleString()} / {plan.interval} · up to {plan.max_categories} categories</option>
                   ))}
                 </select>
               </Field>

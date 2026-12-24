@@ -294,7 +294,7 @@ def sync_subscription(db: Session, subscription: dict) -> Business | None:
     if isinstance(plan_key, str) and plan_key.strip():
         business.subscription_plan_key = plan_key.strip()[:50]
     elif status_value in {"active", "trialing"} and not business.subscription_plan_key:
-        business.subscription_plan_key = "monthly"
+        business.subscription_plan_key = "basic"
     business.subscription_status = status_value
     business.stripe_price_id = _subscription_price_id(subscription)
     business.subscription_current_period_end = _subscription_period_end(subscription)

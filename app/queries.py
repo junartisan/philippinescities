@@ -48,7 +48,7 @@ def business_subscription_plan_key(db: Session, business: Business) -> str:
     if business.subscription_plan_key:
         return business.subscription_plan_key
     if business.subscription_status in {"active", "trialing"}:
-        return "monthly"
+        return "basic"
     latest = db.scalar(
         select(ManualPayment.plan_key)
         .where(
@@ -57,7 +57,7 @@ def business_subscription_plan_key(db: Session, business: Business) -> str:
         )
         .order_by(ManualPayment.paid_until.desc(), ManualPayment.id.desc())
     )
-    return latest or "monthly"
+    return latest or "basic"
 
 
 def business_category_limit(db: Session, business: Business) -> int:
@@ -66,7 +66,7 @@ def business_category_limit(db: Session, business: Business) -> int:
     key = business_subscription_plan_key(db, business)
     plan = db.scalar(select(SubscriptionPlan).where(SubscriptionPlan.key == key))
     if plan is None:
-        plan = db.scalar(select(SubscriptionPlan).where(SubscriptionPlan.key == "monthly"))
+        plan = db.scalar(select(SubscriptionPlan).where(SubscriptionPlan.key == "basic"))
     return max(1, min(20, int(plan.max_categories))) if plan else 1
 
 

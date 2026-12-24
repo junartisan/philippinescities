@@ -46,9 +46,11 @@ router = APIRouter(prefix="/billing", tags=["Billing"])
 
 
 PLAN_DEFAULTS = [
-    {"key": "monthly", "name": "Monthly subscription", "max_categories": 3, "interval": BillingInterval.monthly, "amount_php": 0},
-    {"key": "yearly", "name": "Yearly subscription", "max_categories": 5, "interval": BillingInterval.yearly, "amount_php": 0},
+    {"key": "basic", "name": "Basic", "max_categories": 1, "interval": BillingInterval.monthly, "amount_php": 0},
+    {"key": "standard", "name": "Standard", "max_categories": 3, "interval": BillingInterval.monthly, "amount_php": 0},
+    {"key": "premium", "name": "Premium", "max_categories": 5, "interval": BillingInterval.monthly, "amount_php": 0},
 ]
+PLAN_ORDER = ["basic", "standard", "premium"]
 
 
 def ensure_subscription_plans(db: Session) -> list[SubscriptionPlan]:
@@ -65,7 +67,9 @@ def ensure_subscription_plans(db: Session) -> list[SubscriptionPlan]:
         db.commit()
         for plan in existing.values():
             db.refresh(plan)
-    return [existing["monthly"], existing["yearly"]]
+    return [existing[key] for key in PLAN_ORDER if key in existing] + [
+        plan for key, plan in existing.items() if key not in PLAN_ORDER
+    ]
 
 
 def active_subscription_plans(db: Session) -> list[SubscriptionPlan]:
@@ -448,7 +452,7 @@ def create_checkout(
                 "metadata": {
                     "business_id": str(business.id),
                     "user_id": str(user.id),
-                    "plan_key": "monthly",
+                    "plan_key": "standard",
                 }
             },
             "allow_promotion_codes": True,

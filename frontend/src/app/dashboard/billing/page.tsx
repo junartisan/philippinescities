@@ -240,6 +240,7 @@ export default function BillingAccountPage() {
                   <div key={plan.key} className="rounded-xl border border-stone-200 bg-stone-50 px-4 py-3">
                     <p className="text-sm font-medium text-slate-900">{plan.name}</p>
                     <p className="mt-1 text-lg font-semibold text-emerald-700">PHP {plan.amount_php.toLocaleString()} <span className="text-xs font-medium text-slate-500">/ {plan.interval}</span></p>
+                    <p className="mt-1 text-xs text-slate-500">Up to {plan.max_categories} listing categories</p>
                   </div>
                 ))}
               </div>

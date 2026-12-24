@@ -282,7 +282,7 @@ export function AdminSettingsClient({ initialTab = "integrations" }: { initialTa
           {notice ? <Alert tone="success">{notice}</Alert> : null}
           <div className="rounded-2xl border border-stone-200 bg-white p-6 shadow-sm">
             <h3 className="text-base font-semibold text-slate-900">Subscription plans</h3>
-            <p className="mt-1 text-sm text-slate-500">Set monthly/yearly amounts (PHP) and the number of listing categories included per plan. Free listings get 1 category.</p>
+            <p className="mt-1 text-sm text-slate-500">Set amounts (PHP) and category limits for Basic, Standard, and Premium tiers. Listings without an active subscription get 1 category.</p>
             <div className="mt-5 space-y-4">
               {plans.map((plan) => (
                 <div key={plan.key} className="grid gap-3 rounded-xl border border-stone-200 p-4 sm:grid-cols-[1fr_150px_150px_120px_auto] sm:items-end">
