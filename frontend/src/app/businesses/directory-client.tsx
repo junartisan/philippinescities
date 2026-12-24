@@ -257,19 +257,13 @@ export function DirectoryClient({
                 </Link>
               </li>
               <ChevronRight className="h-3.5 w-3.5 text-slate-300" />
-              <li aria-current={selectedCity || selectedCategory ? undefined : "page"}>
-                {selectedCity || selectedCategory ? (
-                  <Link
-                    href="/businesses"
-                    className="transition hover:text-emerald-700"
-                  >
-                    Business Directory
-                  </Link>
-                ) : (
-                  <span className="font-medium text-slate-700">
-                    Business Directory
-                  </span>
-                )}
+              <li>
+                <Link
+                  href="/cities"
+                  className="transition hover:text-emerald-700"
+                >
+                  Cities
+                </Link>
               </li>
               {selectedCity ? (
                 <Fragment key={`city-${selectedCity.id}`}>
@@ -292,6 +286,13 @@ export function DirectoryClient({
                     )}
                   </li>
                 </Fragment>
+              ) : !selectedCategory ? (
+                <>
+                  <ChevronRight className="h-3.5 w-3.5 text-slate-300" />
+                  <li aria-current="page" className="font-medium text-slate-700">
+                    Business Directory
+                  </li>
+                </>
               ) : null}
               {selectedCategory ? (
                 <Fragment key={`category-${selectedCategory.id}`}>
