@@ -145,6 +145,10 @@ def ensure_schema(engine: Engine) -> None:
                 connection.exec_driver_sql(
                     "ALTER TABLE businesses ADD COLUMN stripe_price_id VARCHAR(255)"
                 )
+            if "subscription_plan_key" not in existing:
+                connection.exec_driver_sql(
+                    "ALTER TABLE businesses ADD COLUMN subscription_plan_key VARCHAR(50)"
+                )
             if "subscription_status" not in existing:
                 connection.exec_driver_sql(
                     "ALTER TABLE businesses ADD COLUMN subscription_status VARCHAR(32)"
@@ -436,12 +440,36 @@ def ensure_schema(engine: Engine) -> None:
                 "name VARCHAR(120) NOT NULL, "
                 "interval VARCHAR(20) NOT NULL, "
                 "amount_php INTEGER NOT NULL DEFAULT 0, "
+                "max_categories INTEGER NOT NULL DEFAULT 1, "
                 "is_active BOOLEAN NOT NULL DEFAULT TRUE, "
                 f"created_at {timestamp_type} NOT NULL, "
                 f"updated_at {timestamp_type} NOT NULL)"
             )
+        else:
+            plan_columns = {
+                column["name"]
+                for column in inspector.get_columns("subscription_plans")
+            }
+            if "max_categories" not in plan_columns:
+                connection.exec_driver_sql(
+                    "ALTER TABLE subscription_plans ADD COLUMN max_categories INTEGER NOT NULL DEFAULT 1"
+                )
         connection.exec_driver_sql(
             "CREATE INDEX IF NOT EXISTS ix_subscription_plans_key ON subscription_plans (key)"
+        )
+        if "business_categories" not in table_names:
+            connection.exec_driver_sql(
+                f"CREATE TABLE IF NOT EXISTS business_categories ("
+                f"id {id_type}, "
+                "business_id INTEGER NOT NULL REFERENCES businesses(id) ON DELETE CASCADE, "
+                "category_id INTEGER NOT NULL REFERENCES categories(id) ON DELETE CASCADE, "
+                "UNIQUE(business_id, category_id))"
+            )
+        connection.exec_driver_sql(
+            "CREATE INDEX IF NOT EXISTS ix_business_categories_business_id ON business_categories (business_id)"
+        )
+        connection.exec_driver_sql(
+            "CREATE INDEX IF NOT EXISTS ix_business_categories_category_id ON business_categories (category_id)"
         )
         if "featured_plans" not in table_names:
             connection.exec_driver_sql(

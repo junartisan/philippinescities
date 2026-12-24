@@ -421,6 +421,7 @@ class Business(TimestampMixin, Base):
         String(255), unique=True, index=True
     )
     stripe_price_id: Mapped[str | None] = mapped_column(String(255))
+    subscription_plan_key: Mapped[str | None] = mapped_column(String(50), index=True)
     subscription_status: Mapped[str | None] = mapped_column(String(32))
     subscription_current_period_end: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True)
@@ -435,6 +436,10 @@ class Business(TimestampMixin, Base):
     )
 
     category: Mapped[Category] = relationship(back_populates="businesses")
+    category_links: Mapped[list[BusinessCategory]] = relationship(
+        back_populates="business",
+        cascade="all, delete-orphan",
+    )
     city: Mapped[City] = relationship(back_populates="businesses")
     owner: Mapped[User | None] = relationship(
         back_populates="owned_businesses", foreign_keys=[owner_id]
@@ -504,6 +509,25 @@ class Business(TimestampMixin, Base):
         if paid_until.tzinfo is None:
             paid_until = paid_until.replace(tzinfo=timezone.utc)
         return paid_until > utcnow()
+
+
+class BusinessCategory(Base):
+    __tablename__ = "business_categories"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    business_id: Mapped[int] = mapped_column(
+        ForeignKey("businesses.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    category_id: Mapped[int] = mapped_column(
+        ForeignKey("categories.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+
+    business: Mapped[Business] = relationship(back_populates="category_links")
+    category: Mapped[Category] = relationship()
+
+    __table_args__ = (
+        UniqueConstraint("business_id", "category_id", name="uq_business_categories_pair"),
+    )
 
 
 class BusinessPhoto(TimestampMixin, Base):
@@ -880,6 +904,7 @@ class SubscriptionPlan(TimestampMixin, Base):
         enum_column(BillingInterval), nullable=False
     )
     amount_php: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    max_categories: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
     is_active: Mapped[bool] = mapped_column(default=True, nullable=False)
 
 

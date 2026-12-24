@@ -29,6 +29,7 @@ export function BusinessCard({ business }: { business: Business }) {
         <div className="absolute inset-0 bg-gradient-to-t from-black/35 via-transparent to-transparent" />
         <span className="absolute bottom-3 left-3 max-w-[calc(100%-1.5rem)] truncate rounded-full bg-white/90 px-2.5 py-1 text-xs font-medium text-slate-700 shadow-sm">
           {business.category.name}
+          {business.extra_categories?.length ? ` +${business.extra_categories.length}` : ""}
         </span>
       </div>
       <div className="flex flex-1 flex-col p-5">

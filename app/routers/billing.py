@@ -46,8 +46,8 @@ router = APIRouter(prefix="/billing", tags=["Billing"])
 
 
 PLAN_DEFAULTS = [
-    {"key": "monthly", "name": "Monthly subscription", "interval": BillingInterval.monthly, "amount_php": 0},
-    {"key": "yearly", "name": "Yearly subscription", "interval": BillingInterval.yearly, "amount_php": 0},
+    {"key": "monthly", "name": "Monthly subscription", "max_categories": 3, "interval": BillingInterval.monthly, "amount_php": 0},
+    {"key": "yearly", "name": "Yearly subscription", "max_categories": 5, "interval": BillingInterval.yearly, "amount_php": 0},
 ]
 
 
@@ -448,6 +448,7 @@ def create_checkout(
                 "metadata": {
                     "business_id": str(business.id),
                     "user_id": str(user.id),
+                    "plan_key": "monthly",
                 }
             },
             "allow_promotion_codes": True,

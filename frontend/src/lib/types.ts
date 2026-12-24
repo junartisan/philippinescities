@@ -150,6 +150,9 @@ export interface Business {
   my_role: BusinessTeamRole | "owner" | null;
 
   category: Category;
+  category_ids: number[];
+  extra_categories: Category[];
+  category_limit: number;
   city: City;
   owner: UserPublic | null;
   average_rating: number;
@@ -487,6 +490,7 @@ export interface SubscriptionPlan {
   name: string;
   interval: BillingInterval;
   amount_php: number;
+  max_categories: number;
   is_active: boolean;
 }
 

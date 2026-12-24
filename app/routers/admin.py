@@ -159,8 +159,8 @@ def update_site_settings(
     return AdminSiteSettingOut(**_site_settings_map(db))
 
 PLAN_DEFAULTS = [
-    {"key": "monthly", "name": "Monthly subscription", "interval": "monthly", "amount_php": 0},
-    {"key": "yearly", "name": "Yearly subscription", "interval": "yearly", "amount_php": 0},
+    {"key": "monthly", "name": "Monthly subscription", "max_categories": 3, "interval": "monthly", "amount_php": 0},
+    {"key": "yearly", "name": "Yearly subscription", "max_categories": 5, "interval": "yearly", "amount_php": 0},
 ]
 
 
@@ -172,7 +172,7 @@ def ensure_subscription_plans(db: Session) -> list[SubscriptionPlan]:
         plan = existing.get(item["key"])
         if plan is None:
             plan = SubscriptionPlan(
-                key=item["key"], name=item["name"], interval=BillingInterval(item["interval"]), amount_php=item["amount_php"], is_active=True
+                key=item["key"], name=item["name"], interval=BillingInterval(item["interval"]), amount_php=item["amount_php"], max_categories=item["max_categories"], is_active=True
             )
             db.add(plan)
             existing[item["key"]] = plan
@@ -203,6 +203,7 @@ def update_subscription_plan(
     if payload.name is not None:
         plan.name = payload.name.strip()
     plan.amount_php = payload.amount_php
+    plan.max_categories = payload.max_categories
     plan.is_active = payload.is_active
     db.add(plan)
     db.commit()
@@ -1324,6 +1325,7 @@ def approve_manual_payment(
     payment.reviewed_at = reviewed_at
     payment.paid_until = paid_until
     business.manual_paid_until = paid_until
+    business.subscription_plan_key = payment.plan_key or "monthly"
     business.article_access_override = ArticleAccessOverride.approved
     business.article_access_notes = payload.admin_notes
 

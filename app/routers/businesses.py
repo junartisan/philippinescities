@@ -14,6 +14,7 @@ from app.deps import get_current_active_user, get_optional_user
 from app.email import send_business_invitation_email
 from app.models import (
     Business,
+    BusinessCategory,
     BusinessInvitation,
     BusinessMessage,
     BusinessMessageReply,
@@ -39,7 +40,12 @@ from app.permissions import (
     can_edit_business_fields,
     can_manage_team,
 )
-from app.queries import business_query, paginate_businesses, serialize_business
+from app.queries import (
+    business_category_limit,
+    business_query,
+    paginate_businesses,
+    serialize_business,
+)
 from app.roles import has_any_role, has_role
 from app.schemas import (
     BusinessBrief,
@@ -92,6 +98,50 @@ def _validate_relations(
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid city_id")
 
 
+def _resolve_category_ids(
+    db: Session,
+    primary_id: int,
+    requested_ids: list[int] | None,
+    limit: int,
+    admin_override: bool,
+) -> list[int]:
+    if db.get(Category, primary_id) is None:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid category_id")
+    if requested_ids is None:
+        return [primary_id]
+    ids: list[int] = []
+    for item in requested_ids:
+        if db.get(Category, item) is None:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid category_ids")
+        if item not in ids:
+            ids.append(item)
+    if primary_id not in ids:
+        ids.insert(0, primary_id)
+    effective_limit = max(20, len(ids)) if admin_override else max(1, limit)
+    if len(ids) > effective_limit:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Your subscription allows up to {effective_limit} categories",
+        )
+    return ids
+
+
+def _set_business_categories(
+    db: Session,
+    business: Business,
+    category_ids: list[int],
+) -> None:
+    business.category_id = category_ids[0]
+    extras = category_ids[1:]
+    existing = {link.category_id: link for link in business.category_links}
+    for category_id, link in existing.items():
+        if category_id not in extras:
+            db.delete(link)
+    for category_id in extras:
+        if category_id not in existing:
+            db.add(BusinessCategory(business_id=business.id, category_id=category_id))
+
+
 async def _validated_photo_upload(file: UploadFile) -> tuple[bytes, str, str]:
     content_type = (file.content_type or "").lower()
     if content_type not in ALLOWED_IMAGE_TYPES:
@@ -129,7 +179,12 @@ def _load_business(db: Session, business_id: int) -> BusinessOut:
     row = db.execute(business_query().where(Business.id == business_id)).first()
     if row is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Business not found")
-    return serialize_business(row[0], row[1], row[2])
+    return serialize_business(
+        row[0],
+        row[1],
+        row[2],
+        category_limit=business_category_limit(db, row[0]),
+    )
 
 
 def _context_business(
@@ -165,6 +220,7 @@ def _context_business(
         branches=[_brief(branch) for branch in branches],
         my_role=role,
         include_internal=include_internal,
+        category_limit=20 if has_any_role(user, (UserRole.admin,)) else business_category_limit(db, business),
     )
 
 
@@ -387,7 +443,15 @@ def list_businesses(
         category_ids.extend(
             db.scalars(select(Category.id).where(Category.parent_id == category_id)).all()
         )
-        filters.append(Business.category_id.in_(category_ids))
+        matched_business_ids = select(BusinessCategory.business_id).where(
+            BusinessCategory.category_id.in_(category_ids)
+        )
+        filters.append(
+            or_(
+                Business.category_id.in_(category_ids),
+                Business.id.in_(matched_business_ids),
+            )
+        )
     if brand_id is not None:
         filters.append(Business.parent_id == brand_id)
     if search and search.strip():
@@ -742,7 +806,11 @@ def create_business(
     user: User = Depends(get_current_active_user),
     db: Session = Depends(get_db),
 ):
-    _validate_relations(db, payload.category_id, payload.city_id)
+    _validate_relations(db, city_id=payload.city_id)
+    admin_override = has_role(user, UserRole.admin)
+    category_ids = _resolve_category_ids(
+        db, payload.category_id, payload.category_ids, 1, admin_override
+    )
     parent = None
     if payload.parent_id is not None:
         parent_error = validate_business_parent(db, None, payload.parent_id)
@@ -768,7 +836,7 @@ def create_business(
         website=payload.website,
         google_maps_url=payload.google_maps_url,
         logo_url=payload.logo_url,
-        category_id=payload.category_id,
+        category_id=category_ids[0],
         city_id=payload.city_id,
         parent_id=payload.parent_id,
         hours=payload.hours,
@@ -780,6 +848,7 @@ def create_business(
     )
     db.add(business)
     db.flush()
+    _set_business_categories(db, business, category_ids)
     if parent is not None and business.owner_id != user.id:
         db.add(
             BusinessTeamMember(
@@ -813,6 +882,10 @@ def update_business(
         )
 
     data = payload.model_dump(exclude_unset=True)
+    requested_category_ids = data.pop("category_ids", None)
+    permission_fields = set(data) - {"parent_id"}
+    if requested_category_ids is not None:
+        permission_fields.add("category_id")
     if "parent_id" in data:
         if not admin_override and not can_change_parent(db, user, business):
             raise HTTPException(
@@ -822,7 +895,7 @@ def update_business(
         parent_error = validate_business_parent(db, business.id, data["parent_id"])
         if parent_error:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=parent_error)
-    if not admin_override and not can_edit_business_fields(db, user, business, set(data) - {"parent_id"}):
+    if not admin_override and not can_edit_business_fields(db, user, business, permission_fields):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Your role cannot edit one or more of these fields",
@@ -833,12 +906,10 @@ def update_business(
         data["name"] = data["name"].strip()
         if data["name"] != business.name:
             data["slug"] = unique_slug(db, Business, data["name"], exclude_id=business.id)
-    if "category_id" in data:
-        if data["category_id"] is None:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST, detail="category_id cannot be null"
-            )
-        _validate_relations(db, category_id=data["category_id"])
+    if "category_id" in data and data["category_id"] is None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail="category_id cannot be null"
+        )
     if "city_id" in data:
         if data["city_id"] is None:
             raise HTTPException(
@@ -850,6 +921,18 @@ def update_business(
 
     for field, value in data.items():
         setattr(business, field, value)
+    if requested_category_ids is not None or "category_id" in data:
+        primary_id = data.get("category_id", business.category_id)
+        if requested_category_ids is None:
+            requested_category_ids = business_category_ids(business)
+        resolved = _resolve_category_ids(
+            db,
+            primary_id,
+            requested_category_ids,
+            business_category_limit(db, business),
+            admin_override,
+        )
+        _set_business_categories(db, business, resolved)
     db.add(business)
     db.commit()
     return _context_business(db, user, business)

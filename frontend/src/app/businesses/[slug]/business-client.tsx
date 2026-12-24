@@ -331,6 +331,15 @@ export default function BusinessDetailPage({
                 <Badge tone="amber">Featured listing</Badge>
               ) : null}
               <Badge tone="emerald">{business.category.name}</Badge>
+              {business.extra_categories.map((category) => (
+                <Link
+                  key={category.id}
+                  href={`/businesses?city_id=${business.city.id}&category_id=${category.id}`}
+                  className="transition hover:opacity-80"
+                >
+                  <Badge>{category.name}</Badge>
+                </Link>
+              ))}
               <Badge>
                 <MapPin className="h-3 w-3" />
                 {business.city.name}

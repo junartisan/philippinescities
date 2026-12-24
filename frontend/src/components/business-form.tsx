@@ -89,6 +89,7 @@ interface FormState {
   google_maps_url: string;
   logo_url: string;
   category_id: string;
+  category_ids: string;
   city_id: string;
   hours: string;
   promo_headline: string;
@@ -109,6 +110,7 @@ const emptyForm: FormState = {
   google_maps_url: "",
   logo_url: "",
   category_id: "",
+  category_ids: "",
   city_id: "",
   hours: "",
   promo_headline: "",
@@ -130,6 +132,12 @@ function formFromBusiness(business: Business): FormState {
     google_maps_url: business.google_maps_url ?? "",
     logo_url: business.logo_url ?? "",
     category_id: String(business.category.id),
+    category_ids: (business.category_ids?.length
+      ? business.category_ids
+      : [business.category.id]
+    )
+      .map(String)
+      .join(","),
     city_id: String(business.city.id),
     hours: business.hours ?? "",
     promo_headline: business.promo_headline ?? "",
@@ -196,6 +204,7 @@ export function BusinessForm({ business, adminMode = false }: { business?: Busin
     return {
       ...emptyForm,
       category_id: requestedCategoryId,
+      category_ids: requestedCategoryId,
       city_id: requestedCityId,
     };
   });
@@ -210,6 +219,20 @@ export function BusinessForm({ business, adminMode = false }: { business?: Busin
   );
   const selectedCategory = categories.find(
     (category) => String(category.id) === form.category_id,
+  );
+  const categoryLimit = adminMode
+    ? 20
+    : Math.max(1, Math.min(20, business?.category_limit ?? 1));
+  const selectedCategoryIds = Array.from(
+    new Set(
+      [
+        form.category_id,
+        ...form.category_ids
+          .split(",")
+          .map((value) => value.trim())
+          .filter(Boolean),
+      ].filter(Boolean),
+    ),
   );
   const created = searchParams.get("created") === "1";
   const saved = searchParams.get("saved") === "1";
@@ -291,7 +314,34 @@ export function BusinessForm({ business, adminMode = false }: { business?: Busin
 
   function update(field: keyof FormState, value: string) {
     setError("");
-    setForm((previous) => ({ ...previous, [field]: value }));
+    setForm((previous) => {
+      if (field !== "category_id") return { ...previous, [field]: value };
+      const extras = previous.category_ids
+        .split(",")
+        .map((item) => item.trim())
+        .filter((item) => item && item !== value);
+      return {
+        ...previous,
+        category_id: value,
+        category_ids: extras.join(","),
+      };
+    });
+  }
+
+  function toggleCategory(categoryId: string) {
+    setError("");
+    setForm((previous) => {
+      const extras = previous.category_ids
+        .split(",")
+        .map((item) => item.trim())
+        .filter(Boolean);
+      if (categoryId === previous.category_id) return previous;
+      if (extras.includes(categoryId)) {
+        return { ...previous, category_ids: extras.filter((id) => id !== categoryId).join(",") };
+      }
+      if (1 + extras.length >= categoryLimit) return previous;
+      return { ...previous, category_ids: [...extras, categoryId].join(",") };
+    });
   }
 
   function clearDraft() {
@@ -350,6 +400,9 @@ export function BusinessForm({ business, adminMode = false }: { business?: Busin
   function validate(): string | null {
     if (can("name") && !form.name.trim()) return "Business name is required.";
     if (can("category_id") && !form.category_id) return "Please choose a category.";
+    if (can("category_id") && selectedCategoryIds.length > categoryLimit) {
+      return `Your plan allows up to ${categoryLimit} categories.`;
+    }
     if (can("city_id") && !form.city_id) return "Please choose a city.";
     if (can("address") && !form.address.trim()) return "Street address is required.";
     if (!business && can("address") && !form.barangay.trim()) return "Barangay is required for new listings.";
@@ -398,6 +451,7 @@ export function BusinessForm({ business, adminMode = false }: { business?: Busin
     put("google_maps_url", form.google_maps_url.trim() || null);
     put("logo_url", form.logo_url.trim() || null);
     put("category_id", Number(form.category_id));
+    if (can("category_id")) payload.category_ids = selectedCategoryIds.map(Number);
     put("city_id", Number(form.city_id));
     put("hours", form.hours.trim() || null);
     put("promo_headline", form.promo_headline.trim() || null);
@@ -526,22 +580,56 @@ export function BusinessForm({ business, adminMode = false }: { business?: Busin
               </div>
             ) : null}
             {can("category_id") ? (
-              <Field label="Category" htmlFor="category_id">
-                <select id="category_id" className={selectClass} value={form.category_id} onChange={(event) => update("category_id", event.target.value)} disabled={optionsLoading} required>
-                  <option value="">{optionsLoading ? "Loading categories…" : "Select a category"}</option>
-                  {categories.filter((category) => category.parent_id === null).map((parent) => (
-                    <optgroup key={parent.id} label={parent.name}>
-                      <option value={parent.id}>{parent.name} - all</option>
-                      {categories.filter((child) => child.parent_id === parent.id).map((child) => (
-                        <option key={child.id} value={child.id}>{child.name}</option>
-                      ))}
-                    </optgroup>
-                  ))}
-                  {categories.filter((category) => category.parent_id !== null && !categories.some((item) => item.id === category.parent_id)).map((category) => (
-                    <option key={category.id} value={category.id}>{category.name}</option>
-                  ))}
-                </select>
-              </Field>
+              <div className="sm:col-span-2 space-y-4">
+                <Field label="Primary category" htmlFor="category_id" hint={categoryLimit > 1 ? `Your plan includes up to ${categoryLimit} categories. Choose additional categories below.` : undefined}>
+                  <select id="category_id" className={selectClass} value={form.category_id} onChange={(event) => update("category_id", event.target.value)} disabled={optionsLoading} required>
+                    <option value="">{optionsLoading ? "Loading categories…" : "Select a category"}</option>
+                    {categories.filter((category) => category.parent_id === null).map((parent) => (
+                      <optgroup key={parent.id} label={parent.name}>
+                        <option value={parent.id}>{parent.name} - all</option>
+                        {categories.filter((child) => child.parent_id === parent.id).map((child) => (
+                          <option key={child.id} value={child.id}>{child.name}</option>
+                        ))}
+                      </optgroup>
+                    ))}
+                    {categories.filter((category) => category.parent_id !== null && !categories.some((item) => item.id === category.parent_id)).map((category) => (
+                      <option key={category.id} value={category.id}>{category.name}</option>
+                    ))}
+                  </select>
+                </Field>
+                {categoryLimit > 1 ? (
+                  <div className="rounded-xl border border-stone-200 bg-stone-50/60 p-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-sm font-medium text-slate-900">Additional categories</p>
+                      <p className="text-xs text-slate-500">{selectedCategoryIds.length} / {categoryLimit} selected</p>
+                    </div>
+                    <div className="mt-3 grid max-h-64 gap-3 overflow-y-auto sm:grid-cols-2">
+                      {categories.map((category) => {
+                        const value = String(category.id);
+                        const isPrimary = value === form.category_id;
+                        const checked = isPrimary || selectedCategoryIds.includes(value);
+                        const disabled = !checked && selectedCategoryIds.length >= categoryLimit;
+                        return (
+                          <label key={category.id} className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-sm ${checked ? "border-emerald-300 bg-emerald-50 text-emerald-900" : "border-stone-200 bg-white text-slate-700"} ${disabled ? "opacity-50" : "cursor-pointer"}`}>
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              disabled={disabled || optionsLoading || isPrimary}
+                              onChange={() => toggleCategory(value)}
+                            />
+                            <span className="truncate">{category.name}</span>
+                          </label>
+                        );
+                      })}
+                    </div>
+                    <p className="mt-3 text-xs text-slate-500">Your listing will appear in every selected category. The first category is the primary one.</p>
+                  </div>
+                ) : !adminMode ? (
+                  <p className="text-xs text-slate-500">
+                    Free listings include 1 category. <Link href="/dashboard/billing" className="font-medium text-emerald-700 hover:text-emerald-800">Subscribe</Link> to add more categories to this listing.
+                  </p>
+                ) : null}
+              </div>
             ) : null}
           </div>
         </section>

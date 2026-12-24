@@ -411,6 +411,7 @@ class BusinessCreate(StrictModel):
     google_maps_url: str | None = Field(default=None, max_length=500)
     logo_url: str | None = Field(default=None, max_length=500)
     category_id: int
+    category_ids: list[int] | None = None
     city_id: int
     parent_id: int | None = None
     hours: str | None = Field(default=None, max_length=500)
@@ -441,6 +442,7 @@ class BusinessUpdate(StrictModel):
     google_maps_url: str | None = Field(default=None, max_length=500)
     logo_url: str | None = Field(default=None, max_length=500)
     category_id: int | None = None
+    category_ids: list[int] | None = Field(default=None, max_length=20)
     city_id: int | None = None
     parent_id: int | None = None
     hours: str | None = Field(default=None, max_length=500)
@@ -514,6 +516,9 @@ class BusinessOut(ORMModel):
     photos: list[BusinessPhotoOut] = Field(default_factory=list)
     my_role: str | None = None
     category: CategoryOut
+    category_ids: list[int] = Field(default_factory=list)
+    extra_categories: list[CategoryOut] = Field(default_factory=list)
+    category_limit: int = 1
     city: CityOut
     owner: UserPublic | None
     average_rating: float = 0.0
@@ -1186,11 +1191,13 @@ class SubscriptionPlanOut(ORMModel):
     name: str
     interval: BillingInterval
     amount_php: int
+    max_categories: int = 1
     is_active: bool
 
 
 class SubscriptionPlanUpdate(StrictModel):
     amount_php: int = Field(ge=0, le=1000000)
+    max_categories: int = Field(default=1, ge=1, le=20)
     is_active: bool = True
     name: str | None = Field(default=None, min_length=2, max_length=120)
 

@@ -175,7 +175,12 @@ export function AdminSettingsClient({ initialTab = "integrations" }: { initialTa
     try {
       const saved = await api<SubscriptionPlan>(`/api/admin/subscription-plans/${plan.key}`, {
         method: "PATCH",
-        body: { amount_php: Number(plan.amount_php) || 0, is_active: plan.is_active, name: plan.name },
+        body: {
+          amount_php: Number(plan.amount_php) || 0,
+          max_categories: Number(plan.max_categories) || 1,
+          is_active: plan.is_active,
+          name: plan.name,
+        },
       });
       setPlans((prev) => prev.map((p) => (p.key === saved.key ? saved : p)));
       setNotice(`${saved.name} saved.`);
@@ -277,15 +282,18 @@ export function AdminSettingsClient({ initialTab = "integrations" }: { initialTa
           {notice ? <Alert tone="success">{notice}</Alert> : null}
           <div className="rounded-2xl border border-stone-200 bg-white p-6 shadow-sm">
             <h3 className="text-base font-semibold text-slate-900">Subscription plans</h3>
-            <p className="mt-1 text-sm text-slate-500">Set monthly/yearly amounts (PHP) shown to business owners when subscribing.</p>
+            <p className="mt-1 text-sm text-slate-500">Set monthly/yearly amounts (PHP) and the number of listing categories included per plan. Free listings get 1 category.</p>
             <div className="mt-5 space-y-4">
               {plans.map((plan) => (
-                <div key={plan.key} className="grid gap-3 rounded-xl border border-stone-200 p-4 sm:grid-cols-[1fr_180px_120px_auto] sm:items-end">
+                <div key={plan.key} className="grid gap-3 rounded-xl border border-stone-200 p-4 sm:grid-cols-[1fr_150px_150px_120px_auto] sm:items-end">
                   <Field label="Plan name" htmlFor={`plan-name-${plan.key}`}>
                     <input id={`plan-name-${plan.key}`} className={inputClass} value={plan.name} onChange={(e)=>setPlans((prev)=>prev.map((x)=>x.key===plan.key?{...x,name:e.target.value}:x))} />
                   </Field>
                   <Field label="Amount (PHP)" htmlFor={`plan-amount-${plan.key}`} hint={plan.interval}>
                     <input id={`plan-amount-${plan.key}`} type="number" min={0} className={inputClass} value={plan.amount_php} onChange={(e)=>setPlans((prev)=>prev.map((x)=>x.key===plan.key?{...x,amount_php:Number(e.target.value)}:x))} />
+                  </Field>
+                  <Field label="Max categories" htmlFor={`plan-categories-${plan.key}`} hint="Including primary">
+                    <input id={`plan-categories-${plan.key}`} type="number" min={1} max={20} className={inputClass} value={plan.max_categories} onChange={(e)=>setPlans((prev)=>prev.map((x)=>x.key===plan.key?{...x,max_categories:Number(e.target.value)}:x))} />
                   </Field>
                   <label className="flex items-center gap-2 rounded-lg border border-stone-200 px-3 py-2 text-sm text-slate-700">
                     <input type="checkbox" checked={plan.is_active} onChange={(e)=>setPlans((prev)=>prev.map((x)=>x.key===plan.key?{...x,is_active:e.target.checked}:x))} />
