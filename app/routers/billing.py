@@ -51,15 +51,28 @@ PLAN_DEFAULTS = [
     {"key": "premium", "name": "Premium", "max_categories": 5, "interval": BillingInterval.monthly, "amount_php": 0},
 ]
 PLAN_ORDER = ["basic", "standard", "premium"]
+PLAN_PRICE_MULTIPLIERS = {"basic": 1, "standard": 2, "premium": 3}
 
 
 def ensure_subscription_plans(db: Session) -> list[SubscriptionPlan]:
     existing = {plan.key: plan for plan in db.scalars(select(SubscriptionPlan)).all()}
+    legacy_monthly = existing.get("monthly")
+    base_price = (
+        legacy_monthly.amount_php
+        if legacy_monthly is not None and legacy_monthly.amount_php > 0
+        else 300
+    )
     changed = False
     for item in PLAN_DEFAULTS:
         plan = existing.get(item["key"])
         if plan is None:
-            plan = SubscriptionPlan(**item, is_active=True)
+            plan = SubscriptionPlan(
+                **{
+                    **item,
+                    "amount_php": base_price * PLAN_PRICE_MULTIPLIERS[item["key"]],
+                },
+                is_active=True,
+            )
             db.add(plan)
             existing[item["key"]] = plan
             changed = True
