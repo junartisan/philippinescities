@@ -1362,12 +1362,18 @@ class AdminSiteSettingOut(SiteSettingOut):
     facebook_app_id: str | None = None
     facebook_app_secret: str | None = None
     facebook_graph_version: str | None = None
+    social_login_enabled: bool | None = None
+    google_login_enabled: bool | None = None
+    facebook_login_enabled: bool | None = None
 
 
 class AdminSiteSettingUpdate(SiteSettingUpdate):
     facebook_app_id: str | None = Field(default=None, max_length=255)
     facebook_app_secret: str | None = Field(default=None, max_length=255)
     facebook_graph_version: str | None = Field(default=None, max_length=20)
+    social_login_enabled: bool | None = None
+    google_login_enabled: bool | None = None
+    facebook_login_enabled: bool | None = None
 
     @field_validator("facebook_app_id", "facebook_app_secret", "facebook_graph_version")
     @classmethod

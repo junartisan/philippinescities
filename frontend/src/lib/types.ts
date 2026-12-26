@@ -313,6 +313,9 @@ export interface AdminSiteSettings extends SiteSettings {
   facebook_app_id: string | null;
   facebook_app_secret: string | null;
   facebook_graph_version: string | null;
+  social_login_enabled: boolean | null;
+  google_login_enabled: boolean | null;
+  facebook_login_enabled: boolean | null;
 }
 
 export interface ArticleBusiness extends BusinessBrief {

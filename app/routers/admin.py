@@ -119,6 +119,9 @@ SITE_SETTING_KEYS = {
     "facebook_app_id",
     "facebook_app_secret",
     "facebook_graph_version",
+    "social_login_enabled",
+    "google_login_enabled",
+    "facebook_login_enabled",
 }
 
 
@@ -145,6 +148,8 @@ def update_site_settings(
     for key, value in payload.model_dump(exclude_unset=True).items():
         if key not in SITE_SETTING_KEYS:
             continue
+        if isinstance(value, bool):
+            value = "true" if value else "false"
         setting = db.get(SiteSetting, key)
         if value is None:
             if setting is not None:

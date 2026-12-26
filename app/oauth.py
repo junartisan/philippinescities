@@ -47,6 +47,13 @@ def _site_setting(db: Session | None, key: str) -> str | None:
     return value or None
 
 
+def _setting_enabled(db: Session | None, key: str, default: bool = True) -> bool:
+    value = _site_setting(db, key)
+    if value is None:
+        return default
+    return value.strip().lower() not in {"0", "false", "no", "off", "disabled"}
+
+
 def facebook_oauth_config(db: Session | None = None) -> dict[str, str | None]:
     app_id = _site_setting(db, "facebook_app_id") or settings.facebook_app_id
     app_secret = _site_setting(db, "facebook_app_secret") or settings.facebook_app_secret
@@ -55,9 +62,15 @@ def facebook_oauth_config(db: Session | None = None) -> dict[str, str | None]:
 
 
 def provider_configured(provider: str, db: Session | None = None) -> bool:
+    if not _setting_enabled(db, "social_login_enabled"):
+        return False
     if provider == "google":
+        if not _setting_enabled(db, "google_login_enabled"):
+            return False
         return bool(settings.google_client_id and settings.google_client_secret)
     if provider == "facebook":
+        if not _setting_enabled(db, "facebook_login_enabled"):
+            return False
         cfg = facebook_oauth_config(db)
         return bool(cfg["app_id"] and cfg["app_secret"])
     return False

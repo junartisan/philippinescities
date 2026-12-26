@@ -20,7 +20,7 @@ type Tab = "integrations" | "facebook" | "branding" | "payments" | "plans";
 
 const tabs: Array<{ value: Tab; label: string }> = [
   { value: "integrations", label: "Google Analytics & Ads" },
-  { value: "facebook", label: "Facebook login" },
+  { value: "facebook", label: "Social login" },
   { value: "branding", label: "Logo & favicon" },
   { value: "payments", label: "Payments" },
   { value: "plans", label: "Subscription plans" },
@@ -48,6 +48,9 @@ export function AdminSettingsClient({ initialTab = "integrations" }: { initialTa
     facebook_app_id: "",
     facebook_app_secret: "",
     facebook_graph_version: "v23.0",
+    social_login_enabled: true,
+    google_login_enabled: true,
+    facebook_login_enabled: true,
   });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -77,6 +80,9 @@ export function AdminSettingsClient({ initialTab = "integrations" }: { initialTa
           facebook_app_id: data.facebook_app_id ?? "",
           facebook_app_secret: data.facebook_app_secret ?? "",
           facebook_graph_version: data.facebook_graph_version ?? "v23.0",
+          social_login_enabled: data.social_login_enabled ?? true,
+          google_login_enabled: data.google_login_enabled ?? true,
+          facebook_login_enabled: data.facebook_login_enabled ?? true,
         });
         setPlans(planData);
         setFeaturedPlans(featuredPlanData);
@@ -148,6 +154,9 @@ export function AdminSettingsClient({ initialTab = "integrations" }: { initialTa
           facebook_app_id: form.facebook_app_id.trim() || null,
           facebook_app_secret: form.facebook_app_secret.trim() || null,
           facebook_graph_version: form.facebook_graph_version.trim() || null,
+          social_login_enabled: form.social_login_enabled,
+          google_login_enabled: form.google_login_enabled,
+          facebook_login_enabled: form.facebook_login_enabled,
         },
       });
       setForm({
@@ -159,6 +168,9 @@ export function AdminSettingsClient({ initialTab = "integrations" }: { initialTa
         facebook_app_id: saved.facebook_app_id ?? "",
         facebook_app_secret: saved.facebook_app_secret ?? "",
         facebook_graph_version: saved.facebook_graph_version ?? "v23.0",
+        social_login_enabled: saved.social_login_enabled ?? true,
+        google_login_enabled: saved.google_login_enabled ?? true,
+        facebook_login_enabled: saved.facebook_login_enabled ?? true,
       });
       setNotice("Settings saved.");
     } catch (err) {
