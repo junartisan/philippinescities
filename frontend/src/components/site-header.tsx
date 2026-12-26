@@ -140,6 +140,19 @@ export function SiteHeader() {
           >
             {topArticlesLink.label}
           </Link>
+          {canAccessAdmin ? (
+            <Link
+              href="/admin"
+              className={cn(
+                "rounded-full px-3.5 py-2 text-sm font-medium transition-colors",
+                isActive("/admin")
+                  ? "bg-emerald-50 text-emerald-700"
+                  : "text-slate-600 hover:bg-stone-100 hover:text-slate-900",
+              )}
+            >
+              {consoleTitle}
+            </Link>
+          ) : null}
         </nav>
 
         <div className="hidden items-center gap-2 md:flex">
@@ -221,6 +234,20 @@ export function SiteHeader() {
             >
               {topArticlesLink.label}
             </Link>
+            {canAccessAdmin ? (
+              <Link
+                href="/admin"
+                onClick={() => setOpen(false)}
+                className={cn(
+                  "rounded-xl px-3 py-2.5 text-sm font-medium",
+                  isActive("/admin")
+                    ? "bg-emerald-50 text-emerald-700"
+                    : "text-slate-600 hover:bg-stone-100",
+                )}
+              >
+                {consoleTitle}
+              </Link>
+            ) : null}
           </nav>
           <div className="mt-4 border-t border-stone-200 pt-4">
             {loading ? null : user ? (
