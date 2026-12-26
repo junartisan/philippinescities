@@ -37,6 +37,46 @@ class UnverifiedCleanupMiddleware:
         await self.app(scope, receive, send)
 
 
+class VisitorTrackingMiddleware:
+    """Lightweight first-party request tracking (no raw IP stored)."""
+
+    def __init__(self, app) -> None:
+        self.app = app
+
+    def _record(self, scope, status_code: int, duration_ms: int) -> None:
+        try:
+            from starlette.requests import Request
+            from app.analytics import track_request
+
+            request = Request(scope)
+            with SessionLocal() as db:
+                track_request(db, request, status_code=status_code, duration_ms=duration_ms)
+        except Exception:
+            logger.exception("Visitor tracking failed")
+
+    async def __call__(self, scope, receive, send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        start = time.monotonic()
+        status_code = 0
+
+        async def capture(message):
+            nonlocal status_code
+            if message["type"] == "http.response.start":
+                status_code = int(message.get("status") or 0)
+            await send(message)
+
+        try:
+            await self.app(scope, receive, capture)
+        finally:
+            duration_ms = int((time.monotonic() - start) * 1000)
+            path = scope.get("path", "")
+            if path.startswith("/api") and not path.startswith("/api/admin"):
+                # record API hits in background thread to avoid slowing responses
+                await run_in_threadpool(self._record, scope, status_code, duration_ms)
+
+
 def _content_length(scope: dict) -> int | None:
     value = Headers(scope=scope).get("content-length")
     if value is None:

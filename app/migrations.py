@@ -698,6 +698,48 @@ def _ensure_schema_unlocked(engine: Engine) -> None:
         connection.exec_driver_sql(
             "CREATE INDEX IF NOT EXISTS ix_article_event_responses_article_id ON article_event_responses (article_id)"
         )
+
+        if "visit_events" not in inspector.get_table_names():
+            connection.exec_driver_sql(
+                f"CREATE TABLE IF NOT EXISTS visit_events ("
+                f"id {id_type}, "
+                "kind VARCHAR(20) NOT NULL, "
+                "method VARCHAR(10), "
+                "path VARCHAR(500) NOT NULL, "
+                "referrer_host VARCHAR(255), "
+                "utm_source VARCHAR(120), "
+                "utm_medium VARCHAR(120), "
+                "utm_campaign VARCHAR(120), "
+                "status_code INTEGER, "
+                "duration_ms INTEGER, "
+                "device_type VARCHAR(20), "
+                "browser VARCHAR(50), "
+                "os VARCHAR(50), "
+                "country VARCHAR(10), "
+                "is_bot BOOLEAN NOT NULL DEFAULT FALSE, "
+                "visitor_hash VARCHAR(64), "
+                "session_hash VARCHAR(64), "
+                f"created_at {timestamp_type} NOT NULL, "
+                f"updated_at {timestamp_type} NOT NULL)"
+            )
+        connection.exec_driver_sql(
+            "CREATE INDEX IF NOT EXISTS ix_visit_events_created_at ON visit_events (created_at)"
+        )
+        connection.exec_driver_sql(
+            "CREATE INDEX IF NOT EXISTS ix_visit_events_kind_created_at ON visit_events (kind, created_at)"
+        )
+        connection.exec_driver_sql(
+            "CREATE INDEX IF NOT EXISTS ix_visit_events_path_created_at ON visit_events (path, created_at)"
+        )
+        connection.exec_driver_sql(
+            "CREATE INDEX IF NOT EXISTS ix_visit_events_visitor_hash ON visit_events (visitor_hash)"
+        )
+        connection.exec_driver_sql(
+            "CREATE INDEX IF NOT EXISTS ix_visit_events_session_hash ON visit_events (session_hash)"
+        )
+        connection.exec_driver_sql(
+            "CREATE INDEX IF NOT EXISTS ix_visit_events_is_bot ON visit_events (is_bot)"
+        )
         connection.exec_driver_sql(
             "CREATE INDEX IF NOT EXISTS ix_article_event_responses_user_id ON article_event_responses (user_id)"
         )

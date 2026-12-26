@@ -10,6 +10,7 @@ import { SiteSettingsProvider } from "@/components/site-settings-provider";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { StructuredData } from "@/components/structured-data";
+import { VisitorTracker } from "@/components/visitor-tracker";
 import { buildMetadata, SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/seo";
 import { getPublicSiteSettings } from "@/lib/site-settings";
 
@@ -86,6 +87,9 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
           <AuthProvider>
             <ProfileConfirmationProvider>
               <div className="flex min-h-screen flex-col bg-stone-50">
+                <Suspense fallback={null}>
+                  <VisitorTracker />
+                </Suspense>
                 <Suspense
                   fallback={
                     <div className="h-16 border-b border-stone-200 bg-stone-50" />

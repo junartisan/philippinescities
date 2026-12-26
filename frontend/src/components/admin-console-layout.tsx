@@ -28,6 +28,7 @@ const allItems: AdminItem[] = [
     exact: true,
     roles: MODERATOR_ROLES,
   },
+  { href: "/admin/analytics", label: "Analytics", roles: ADMIN_ROLES },
   {
     label: "Directory",
     links: [

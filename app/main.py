@@ -17,11 +17,13 @@ from app.middleware import (
     RequestGuardMiddleware,
     SecurityHeadersMiddleware,
     UnverifiedCleanupMiddleware,
+    VisitorTrackingMiddleware,
 )
 from app.migrations import ensure_schema
 from app.rate_limit import limiter, rate_limit_exceeded_handler
 from app.routers import (
     admin,
+    analytics,
     articles,
     auth,
     billing,
@@ -141,6 +143,8 @@ app.add_middleware(
     json_limit=settings.max_json_body_bytes,
     multipart_limit=settings.max_multipart_body_bytes,
 )
+
+app.add_middleware(VisitorTrackingMiddleware)
 app.add_middleware(
     ResponseCacheMiddleware,
     enabled=settings.cache_enabled,
@@ -180,6 +184,7 @@ app.add_middleware(
 )
 
 for router in (
+    analytics,
     auth,
     categories,
     cities,

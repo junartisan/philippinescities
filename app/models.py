@@ -894,6 +894,33 @@ class SiteSetting(TimestampMixin, Base):
     value: Mapped[str | None] = mapped_column(Text)
 
 
+class VisitEvent(TimestampMixin, Base):
+    __tablename__ = "visit_events"
+    __table_args__ = (
+        Index("ix_visit_events_created_at", "created_at"),
+        Index("ix_visit_events_kind_created_at", "kind", "created_at"),
+        Index("ix_visit_events_path_created_at", "path", "created_at"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    kind: Mapped[str] = mapped_column(String(20), nullable=False, index=True)  # page | api
+    method: Mapped[str | None] = mapped_column(String(10))
+    path: Mapped[str] = mapped_column(String(500), nullable=False, index=True)
+    referrer_host: Mapped[str | None] = mapped_column(String(255), index=True)
+    utm_source: Mapped[str | None] = mapped_column(String(120))
+    utm_medium: Mapped[str | None] = mapped_column(String(120))
+    utm_campaign: Mapped[str | None] = mapped_column(String(120))
+    status_code: Mapped[int | None] = mapped_column(Integer)
+    duration_ms: Mapped[int | None] = mapped_column(Integer)
+    device_type: Mapped[str | None] = mapped_column(String(20), index=True)
+    browser: Mapped[str | None] = mapped_column(String(50), index=True)
+    os: Mapped[str | None] = mapped_column(String(50), index=True)
+    country: Mapped[str | None] = mapped_column(String(10), index=True)
+    is_bot: Mapped[bool] = mapped_column(default=False, nullable=False, index=True)
+    visitor_hash: Mapped[str | None] = mapped_column(String(64), index=True)
+    session_hash: Mapped[str | None] = mapped_column(String(64), index=True)
+
+
 class SubscriptionPlan(TimestampMixin, Base):
     __tablename__ = "subscription_plans"
 
