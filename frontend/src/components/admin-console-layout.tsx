@@ -28,7 +28,6 @@ const allItems: AdminItem[] = [
     exact: true,
     roles: MODERATOR_ROLES,
   },
-  { href: "/admin/analytics", label: "Analytics", roles: ADMIN_ROLES },
   {
     label: "Directory",
     links: [
@@ -89,6 +88,7 @@ const allItems: AdminItem[] = [
   {
     label: "Settings",
     links: [
+      { href: "/admin/analytics", label: "Traffic analytics", roles: ADMIN_ROLES },
       { href: "/admin/settings?tab=integrations", label: "Google Analytics & Ads", roles: ADMIN_ROLES },
       { href: "/admin/settings?tab=branding", label: "Logo & favicon", roles: ADMIN_ROLES },
       { href: "/admin/settings?tab=payments", label: "Payments", roles: ADMIN_ROLES },
