@@ -8,10 +8,23 @@ import { useAuth } from "@/components/auth-provider";
 import { hasRole } from "@/lib/roles";
 
 type TopItem = { value: string; count: number };
-type DailyItem = { day: string; visitors: number; sessions: number; pageviews: number; api_hits: number };
+type DailyMetric = "pageviews" | "visitors" | "sessions" | "api_hits" | "events";
+type DailyItem = {
+  day: string;
+  events: number;
+  visitors: number;
+  sessions: number;
+  pageviews: number;
+  api_hits: number;
+};
+type TodayStats = DailyItem & {
+  day: string;
+  change: Record<DailyMetric, number>;
+};
 type Overview = {
   days: number;
   totals: { events: number; unique_visitors: number; sessions: number; pageviews: number; api_hits: number };
+  today: TodayStats;
   daily: DailyItem[];
   top_pages: TopItem[];
   top_referrers: TopItem[];
@@ -21,7 +34,15 @@ type Overview = {
   top_api_paths: TopItem[];
 };
 
-function Stat({ label, value, icon }: { label: string; value: number; icon: React.ReactNode }) {
+const METRIC_LABELS: Record<DailyMetric, string> = {
+  pageviews: "Page views",
+  visitors: "Visitors",
+  sessions: "Sessions",
+  api_hits: "API hits",
+  events: "Events",
+};
+
+function Stat({ label, value, icon, change }: { label: string; value: number; icon: React.ReactNode; change?: number }) {
   return (
     <div className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
       <div className="flex items-center justify-between">
@@ -29,12 +50,17 @@ function Stat({ label, value, icon }: { label: string; value: number; icon: Reac
         <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-violet-50 text-violet-600">{icon}</span>
       </div>
       <p className="mt-3 text-2xl font-semibold text-slate-900">{value.toLocaleString()}</p>
+      {change !== undefined ? (
+        <p className={`mt-1 text-xs font-medium ${change > 0 ? "text-emerald-600" : change < 0 ? "text-rose-600" : "text-slate-400"}`}>
+          {change > 0 ? "+" : ""}{change}% vs yesterday
+        </p>
+      ) : null}
     </div>
   );
 }
 
-function Bars({ data }: { data: DailyItem[] }) {
-  const max = Math.max(1, ...data.map((d) => d.pageviews));
+function Bars({ data, metric }: { data: DailyItem[]; metric: DailyMetric }) {
+  const max = Math.max(1, ...data.map((d) => d[metric]));
   return (
     <div className="mt-4">
       <div className="flex h-40 items-end gap-1">
@@ -42,8 +68,8 @@ function Bars({ data }: { data: DailyItem[] }) {
           <div key={d.day} className="group flex flex-1 flex-col items-center gap-1">
             <div
               className="w-full rounded-t bg-emerald-500/80 transition group-hover:bg-emerald-600"
-              style={{ height: `${Math.max(4, (d.pageviews / max) * 100)}%` }}
-              title={`${d.day}: ${d.pageviews} pageviews`}
+              style={{ height: `${d[metric] > 0 ? Math.max(4, (d[metric] / max) * 100) : 2}%` }}
+              title={`${d.day}: ${d[metric].toLocaleString()} ${METRIC_LABELS[metric].toLowerCase()}`}
             />
           </div>
         ))}
@@ -52,6 +78,44 @@ function Bars({ data }: { data: DailyItem[] }) {
       <div className="mt-2 flex justify-between text-[10px] text-slate-400">
         <span>{data[0]?.day ?? ""}</span>
         <span>{data[data.length - 1]?.day ?? ""}</span>
+      </div>
+    </div>
+  );
+}
+
+function DailyTable({ data }: { data: DailyItem[] }) {
+  const rows = [...data].reverse();
+  return (
+    <div className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
+      <h3 className="text-sm font-semibold text-slate-900">Daily traffic breakdown</h3>
+      <div className="mt-4 overflow-x-auto">
+        <table className="w-full text-left text-sm">
+          <thead>
+            <tr className="border-b border-stone-200 text-xs uppercase tracking-wide text-slate-400">
+              <th className="pb-2 font-medium">Date</th>
+              <th className="pb-2 text-right font-medium">Visitors</th>
+              <th className="pb-2 text-right font-medium">Sessions</th>
+              <th className="pb-2 text-right font-medium">Page views</th>
+              <th className="pb-2 text-right font-medium">API hits</th>
+              <th className="pb-2 text-right font-medium">Events</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-stone-100">
+            {rows.map((d) => (
+              <tr key={d.day} className="text-slate-700">
+                <td className="py-2 font-medium text-slate-900">{d.day}</td>
+                <td className="py-2 text-right">{d.visitors.toLocaleString()}</td>
+                <td className="py-2 text-right">{d.sessions.toLocaleString()}</td>
+                <td className="py-2 text-right">{d.pageviews.toLocaleString()}</td>
+                <td className="py-2 text-right">{d.api_hits.toLocaleString()}</td>
+                <td className="py-2 text-right">{d.events.toLocaleString()}</td>
+              </tr>
+            ))}
+            {rows.length === 0 ? (
+              <tr><td colSpan={6} className="py-3 text-slate-400">No daily traffic yet.</td></tr>
+            ) : null}
+          </tbody>
+        </table>
       </div>
     </div>
   );
@@ -84,6 +148,7 @@ export default function AdminAnalyticsPage() {
   const { user } = useAuth();
   const isAdmin = hasRole(user, "admin");
   const [days, setDays] = useState(30);
+  const [metric, setMetric] = useState<DailyMetric>("pageviews");
   const [data, setData] = useState<Overview | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -135,20 +200,36 @@ export default function AdminAnalyticsPage() {
       {data ? (
         <>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-            <Stat label="Unique visitors" value={data.totals.unique_visitors} icon={<Users className="h-4 w-4" />} />
-            <Stat label="Sessions" value={data.totals.sessions} icon={<MousePointerClick className="h-4 w-4" />} />
-            <Stat label="Page views" value={data.totals.pageviews} icon={<Eye className="h-4 w-4" />} />
-            <Stat label="API hits" value={data.totals.api_hits} icon={<Activity className="h-4 w-4" />} />
-            <Stat label="Tracked events" value={data.totals.events} icon={<Globe className="h-4 w-4" />} />
+            <Stat label="Today's visitors" value={data.today.visitors} icon={<Users className="h-4 w-4" />} change={data.today.change.visitors} />
+            <Stat label="Today's sessions" value={data.today.sessions} icon={<MousePointerClick className="h-4 w-4" />} change={data.today.change.sessions} />
+            <Stat label="Today's page views" value={data.today.pageviews} icon={<Eye className="h-4 w-4" />} change={data.today.change.pageviews} />
+            <Stat label="Today's API hits" value={data.today.api_hits} icon={<Activity className="h-4 w-4" />} change={data.today.change.api_hits} />
+            <Stat label="Today's events" value={data.today.events} icon={<Globe className="h-4 w-4" />} change={data.today.change.events} />
           </div>
 
           <div className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
-            <div className="flex items-center justify-between gap-3">
-              <h3 className="text-sm font-semibold text-slate-900">Daily page views</h3>
-              <span className="text-xs text-slate-400">{maxDayLabel}</span>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 className="text-sm font-semibold text-slate-900">Daily {METRIC_LABELS[metric].toLowerCase()}</h3>
+                <span className="text-xs text-slate-400">{maxDayLabel}</span>
+              </div>
+              <div className="flex flex-wrap items-center gap-1">
+                {(Object.keys(METRIC_LABELS) as DailyMetric[]).map((key) => (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => setMetric(key)}
+                    className={`rounded-lg px-2.5 py-1 text-xs font-medium ${metric === key ? "bg-emerald-600 text-white" : "bg-white text-slate-600 ring-1 ring-stone-200 hover:bg-stone-50"}`}
+                  >
+                    {METRIC_LABELS[key]}
+                  </button>
+                ))}
+              </div>
             </div>
-            <Bars data={data.daily} />
+            <Bars data={data.daily} metric={metric} />
           </div>
+
+          <DailyTable data={data.daily} />
 
           <div className="grid gap-4 lg:grid-cols-2">
             <Table title="Top pages" items={data.top_pages} empty="No page views yet." />

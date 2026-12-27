@@ -213,6 +213,7 @@ def overview(db: Session, *, days: int = 30) -> dict:
     daily_rows = db.execute(
         select(
             day_expr.label("day"),
+            func.count(VisitEvent.id).label("events"),
             func.count(func.distinct(VisitEvent.visitor_hash)).label("visitors"),
             func.count(func.distinct(VisitEvent.session_hash)).label("sessions"),
             func.sum(case((VisitEvent.kind == "page", 1), else_=0)).label("pageviews"),
@@ -222,6 +223,44 @@ def overview(db: Session, *, days: int = 30) -> dict:
         .group_by(day_expr)
         .order_by(day_expr)
     ).all()
+    row_map = {str(r.day): r for r in daily_rows}
+    today = datetime.now(timezone.utc).date()
+    daily = []
+    for offset in range(days - 1, -1, -1):
+        day = (today - timedelta(days=offset)).isoformat()
+        r = row_map.get(day)
+        daily.append(
+            {
+                "day": day,
+                "events": int(r.events or 0) if r is not None else 0,
+                "visitors": int(r.visitors or 0) if r is not None else 0,
+                "sessions": int(r.sessions or 0) if r is not None else 0,
+                "pageviews": int(r.pageviews or 0) if r is not None else 0,
+                "api_hits": int(r.api_hits or 0) if r is not None else 0,
+            }
+        )
+
+    def change(current: int, previous: int) -> float:
+        if previous <= 0:
+            return 0.0 if current == 0 else 100.0
+        return round(((current - previous) / previous) * 100, 1)
+
+    current = daily[-1]
+    previous = daily[-2] if len(daily) > 1 else {
+        "events": 0,
+        "visitors": 0,
+        "sessions": 0,
+        "pageviews": 0,
+        "api_hits": 0,
+    }
+    today_stats = {
+        "day": current["day"],
+        **{key: current[key] for key in ("events", "visitors", "sessions", "pageviews", "api_hits")},
+        "change": {
+            key: change(current[key], previous[key])
+            for key in ("events", "visitors", "sessions", "pageviews", "api_hits")
+        },
+    }
 
     return {
         "days": days,
@@ -232,16 +271,8 @@ def overview(db: Session, *, days: int = 30) -> dict:
             "pageviews": int(totals[3] or 0),
             "api_hits": int(totals[4] or 0),
         },
-        "daily": [
-            {
-                "day": str(r.day),
-                "visitors": int(r.visitors or 0),
-                "sessions": int(r.sessions or 0),
-                "pageviews": int(r.pageviews or 0),
-                "api_hits": int(r.api_hits or 0),
-            }
-            for r in daily_rows
-        ],
+        "today": today_stats,
+        "daily": daily,
         "top_pages": top(VisitEvent.path, kind="page"),
         "top_referrers": top(VisitEvent.referrer_host, kind="page"),
         "top_countries": top(VisitEvent.country),
