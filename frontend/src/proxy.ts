@@ -32,7 +32,11 @@ function shouldSkip(request: NextRequest) {
 export async function proxy(request: NextRequest) {
   if (shouldSkip(request)) return NextResponse.next();
 
-  const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? process.env.API_URL;
+  const apiUrl =
+    process.env.API_PROXY_TARGET ??
+    (process.env.NODE_ENV === "production"
+      ? "https://api.philippinescities.com"
+      : process.env.NEXT_PUBLIC_API_URL ?? process.env.API_URL);
   if (!apiUrl) return NextResponse.next();
 
   try {

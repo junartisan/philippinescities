@@ -1,5 +1,5 @@
 import { cacheLife, cacheTag } from "next/cache";
-import { API_URL } from "@/lib/api";
+import { INTERNAL_API_URL } from "@/lib/api";
 
 export async function fetchSeoData<T>(path: string): Promise<T | null> {
   "use cache";
@@ -7,7 +7,7 @@ export async function fetchSeoData<T>(path: string): Promise<T | null> {
   cacheTag("api-seo", `api-seo:${path}`);
 
   try {
-    const response = await fetch(`${API_URL}${path}`, {
+    const response = await fetch(`${INTERNAL_API_URL}${path}`, {
       headers: { Accept: "application/json" },
       cache: "no-store",
     });

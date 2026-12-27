@@ -16,6 +16,7 @@ from app.database import Base, SessionLocal, engine
 from app.middleware import (
     RequestGuardMiddleware,
     SecurityHeadersMiddleware,
+    TrustedClientIPMiddleware,
     UnverifiedCleanupMiddleware,
     VisitorTrackingMiddleware,
 )
@@ -181,6 +182,10 @@ app.add_middleware(
     SecurityHeadersMiddleware,
     api_prefix=settings.api_prefix,
     hsts=settings.environment == "production",
+)
+app.add_middleware(
+    TrustedClientIPMiddleware,
+    allowed_ips=settings.trusted_client_ip_list,
 )
 
 for router in (

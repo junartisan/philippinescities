@@ -1,5 +1,5 @@
 import type { MetadataRoute } from "next";
-import { API_URL } from "@/lib/api";
+import { INTERNAL_API_URL } from "@/lib/api";
 import { SITE_URL } from "@/lib/seo";
 import type { Article, BlogCategory, Business, Category, City, CityPost } from "@/lib/types";
 
@@ -28,7 +28,7 @@ async function fetchAll<T>(path: string, pageSize?: number): Promise<T[]> {
 
   do {
     const query = pageSize ? `${separator}page=${page}&page_size=${pageSize}` : "";
-    const data = await fetchList<T>(`${API_URL}${path}${query}`);
+    const data = await fetchList<T>(`${INTERNAL_API_URL}${path}${query}`);
     if (Array.isArray(data)) return data;
     if (!data) break;
     if (Array.isArray(data.items)) items.push(...data.items);

@@ -3,6 +3,12 @@ import { cachedRequest, invalidateApiCache } from "./cache";
 export const API_URL =
   process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:8000";
 
+export const INTERNAL_API_URL =
+  process.env.API_PROXY_TARGET ??
+  (process.env.NODE_ENV === "production"
+    ? "https://api.philippinescities.com"
+    : API_URL);
+
 const TOKEN_KEY = "philippines_cities_token";
 
 export class ApiError extends Error {

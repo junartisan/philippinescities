@@ -4,8 +4,10 @@ import time
 
 from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import Headers, MutableHeaders
+from starlette.requests import Request
+from starlette.responses import JSONResponse
 
-from app.auth_guard import cleanup_unverified_users
+from app.auth_guard import cleanup_unverified_users, client_ip
 from app.database import SessionLocal
 
 logger = logging.getLogger("app.cleanup")
@@ -203,6 +205,45 @@ class RequestGuardMiddleware:
         except RequestBodyTooLarge:
             if not response_started:
                 await _send_json_error(send, 413, "Request body is too large")
+
+
+class TrustedClientIPMiddleware:
+    def __init__(
+        self,
+        app,
+        *,
+        allowed_ips: list[str],
+        exempt_paths: tuple[str, ...] = (
+            "/",
+            "/api/health",
+            "/api/billing/webhook",
+            "/api/auth/oauth/google/callback",
+            "/api/auth/oauth/facebook/callback",
+        ),
+    ) -> None:
+        self.app = app
+        self.enabled = bool([ip.strip() for ip in allowed_ips if ip.strip()])
+        self.allowed = {ip.strip() for ip in allowed_ips if ip.strip()} | {
+            "127.0.0.1",
+            "::1",
+            "testclient",
+        }
+        self.exempt_paths = exempt_paths
+
+    async def __call__(self, scope, receive, send) -> None:
+        if scope["type"] != "http" or not self.enabled:
+            await self.app(scope, receive, send)
+            return
+        path = scope.get("path", "")
+        if path in self.exempt_paths or path.startswith("/uploads/"):
+            await self.app(scope, receive, send)
+            return
+        ip = client_ip(Request(scope))
+        if ip not in self.allowed:
+            response = JSONResponse({"detail": "Forbidden"}, status_code=403)
+            await response(scope, receive, send)
+            return
+        await self.app(scope, receive, send)
 
 
 class SecurityHeadersMiddleware:

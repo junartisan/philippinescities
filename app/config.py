@@ -16,6 +16,7 @@ class Settings(BaseSettings):
     database_url: str = "sqlite:///./directory.db"
     cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
     allowed_hosts: str = ""
+    trusted_client_ips: str = ""
 
     admin_email: str | None = None
     admin_password: str | None = None
@@ -85,6 +86,10 @@ class Settings(BaseSettings):
         if self.cors_origins.strip() == "*":
             return ["*"]
         return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
+
+    @property
+    def trusted_client_ip_list(self) -> list[str]:
+        return [ip.strip() for ip in self.trusted_client_ips.split(",") if ip.strip()]
 
     @property
     def allowed_host_list(self) -> list[str]:
