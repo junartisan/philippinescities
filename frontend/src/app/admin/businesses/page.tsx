@@ -69,6 +69,27 @@ export default function AdminBusinessesPage() {
   const [rejectId, setRejectId] = useState<number | null>(null);
   const [reason, setReason] = useState("");
 
+  const categoriesById = new Map(categories.map((category) => [category.id, category]));
+  const categoryLabel = (category: Pick<Category, "id" | "name" | "parent_id">) => {
+    if (!category.parent_id) return category.name;
+    const parent = categoriesById.get(category.parent_id);
+    return parent ? `${parent.name} › ${category.name}` : category.name;
+  };
+  const mainCategories = categories
+    .filter((category) => category.parent_id === null)
+    .sort((a, b) => a.name.localeCompare(b.name));
+  const childCategories = (parentId: number) =>
+    categories
+      .filter((category) => category.parent_id === parentId)
+      .sort((a, b) => a.name.localeCompare(b.name));
+  const orphanChildren = categories
+    .filter(
+      (category) =>
+        category.parent_id !== null &&
+        !categories.some((item) => item.id === category.parent_id),
+    )
+    .sort((a, b) => a.name.localeCompare(b.name));
+
   useEffect(() => {
     let active = true;
     Promise.all([api<Category[]>("/api/categories"), api<City[]>("/api/cities")])
@@ -192,7 +213,7 @@ export default function AdminBusinessesPage() {
       >
         <select
           aria-label="Filter by business category"
-          className={`${selectClass} lg:w-56`}
+          className={`${selectClass} lg:w-64`}
           value={categoryId}
           onChange={(event) => {
             setCategoryId(event.target.value);
@@ -200,11 +221,35 @@ export default function AdminBusinessesPage() {
           }}
         >
           <option value="">All business categories</option>
-          {categories.map((category) => (
-            <option key={category.id} value={category.id}>
-              {category.name}
-            </option>
-          ))}
+          {mainCategories.map((parent) => {
+            const children = childCategories(parent.id);
+            if (children.length === 0) {
+              return (
+                <option key={parent.id} value={parent.id}>
+                  {parent.name}
+                </option>
+              );
+            }
+            return (
+              <optgroup key={parent.id} label={parent.name}>
+                <option value={parent.id}>{parent.name} (all)</option>
+                {children.map((child) => (
+                  <option key={child.id} value={child.id}>
+                    {child.name}
+                  </option>
+                ))}
+              </optgroup>
+            );
+          })}
+          {orphanChildren.length > 0 ? (
+            <optgroup label="Other categories">
+              {orphanChildren.map((category) => (
+                <option key={category.id} value={category.id}>
+                  {categoryLabel(category)}
+                </option>
+              ))}
+            </optgroup>
+          ) : null}
         </select>
         <select
           aria-label="Filter by city"
@@ -284,7 +329,14 @@ export default function AdminBusinessesPage() {
                       ) : null}
                     </div>
                     <p className="mt-0.5 text-xs text-slate-500">
-                      {business.category.name} · {business.city.name}
+                      {categoryLabel(business.category)}
+                      {business.extra_categories?.length ? (
+                        <span className="text-slate-400">
+                          {" "}+ {business.extra_categories.map((c) => categoryLabel(c)).join(", ")}
+                        </span>
+                      ) : null}
+                      {" · "}
+                      {business.city.name}
                       {business.city.province
                         ? `, ${business.city.province}`
                         : ""}
