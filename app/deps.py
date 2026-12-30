@@ -56,12 +56,20 @@ def get_current_active_user(user: User = Depends(get_current_user)) -> User:
     return user
 
 
-def get_profile_confirmation(
-    confirmation_token: str | None = Header(
-        default=None, alias="X-Profile-Confirmation"
-    ),
-    user: User = Depends(get_current_active_user),
-) -> User:
+PHONE_PROFILE_FIELDS = frozenset({"phone", "phone_e164", "additional_phones"})
+
+
+def phone_fields_changed(user: User, updates: dict) -> bool:
+    for field in PHONE_PROFILE_FIELDS & updates.keys():
+        current = user.additional_phones or [] if field == "additional_phones" else getattr(user, field)
+        if updates[field] != current:
+            return True
+    return False
+
+
+def check_profile_confirmation(user: User, confirmation_token: str | None) -> None:
+    if not user.has_usable_password:
+        return
     if not confirmation_token:
         raise HTTPException(
             status_code=status.HTTP_428_PRECONDITION_REQUIRED,
@@ -85,6 +93,15 @@ def get_profile_confirmation(
             status_code=status.HTTP_428_PRECONDITION_REQUIRED,
             detail="Profile confirmation expired. Please enter your password again.",
         )
+
+
+def get_profile_confirmation(
+    confirmation_token: str | None = Header(
+        default=None, alias="X-Profile-Confirmation"
+    ),
+    user: User = Depends(get_current_active_user),
+) -> User:
+    check_profile_confirmation(user, confirmation_token)
     return user
 
 

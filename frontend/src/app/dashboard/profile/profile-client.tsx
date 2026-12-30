@@ -103,16 +103,18 @@ export default function ProfileClient() {
   }
 
   async function withConfirmation<T>(
-    run: (token: string) => Promise<T>,
+    needsConfirmation: boolean,
+    run: (headers: Record<string, string>) => Promise<T>,
   ): Promise<T> {
+    if (!needsConfirmation) return run({});
     let token = await ensureConfirmation();
     try {
-      return await run(token);
+      return await run({ "X-Profile-Confirmation": token });
     } catch (err) {
       if (!(err instanceof ApiError) || err.status !== 428) throw err;
       clearConfirmation();
       token = await ensureConfirmation();
-      return run(token);
+      return run({ "X-Profile-Confirmation": token });
     }
   }
 
@@ -135,10 +137,14 @@ export default function ProfileClient() {
       setError(addressError);
       return;
     }
+    const phoneChanged =
+      mobile.primary !== (user.phone_e164 ?? user.phone) ||
+      JSON.stringify(mobile.additional) !==
+        JSON.stringify(user.additional_phones ?? []);
+    const needsConfirmation = user.has_password !== false && phoneChanged;
     setSaving(true);
     try {
-      const result = await withConfirmation(async (token) => {
-        const headers = { "X-Profile-Confirmation": token };
+      const result = await withConfirmation(needsConfirmation, async (headers) => {
         const updatedUser = await api<User>("/api/auth/me", {
           method: "PATCH",
           headers,
@@ -185,11 +191,9 @@ export default function ProfileClient() {
     try {
       const formData = new FormData();
       formData.append("file", file);
-      const result = await withConfirmation(async (token) => {
-        const headers = { "X-Profile-Confirmation": token };
+      const result = await withConfirmation(false, async (headers) => {
         const upload = await api<{ url: string }>("/api/uploads/avatar", {
           method: "POST",
-          headers,
           formData,
         });
         const updatedUser = await api<User>("/api/auth/me", {

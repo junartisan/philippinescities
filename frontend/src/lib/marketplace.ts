@@ -214,6 +214,7 @@ export interface ServiceProfile {
   google_maps_url: string | null;
   landmark_note: string | null;
   is_provider_active: boolean;
+  has_password?: boolean;
   saved_addresses: Array<Record<string, unknown>>;
   household_tags: string[];
   category_preferences: Record<string, unknown>;

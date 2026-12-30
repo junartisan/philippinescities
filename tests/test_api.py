@@ -1936,7 +1936,7 @@ def test_cover_image_upload_limit(client):
     assert rejected.status_code == 413
 
 
-def test_avatar_upload_requires_profile_confirmation(client):
+def test_avatar_upload_does_not_require_profile_confirmation(client):
     from pathlib import Path
     from urllib.parse import urlparse
 
@@ -1944,12 +1944,38 @@ def test_avatar_upload_requires_profile_confirmation(client):
     headers = login(client, "avatar-uploader@example.com", "password123")
     png = b"\x89PNG\r\n\x1a\n" + b"0" * 64
 
-    unconfirmed = client.post(
+    uploaded = client.post(
         "/api/uploads/avatar",
         headers=headers,
         files={"file": ("avatar.png", png, "image/png")},
     )
-    assert unconfirmed.status_code == 428, unconfirmed.text
+    assert uploaded.status_code == 201, uploaded.text
+    payload = uploaded.json()
+    assert payload["size"] == len(png)
+    assert "/uploads/avatars/" in payload["url"]
+    path = Path("uploads") / urlparse(payload["url"]).path.removeprefix("/uploads/")
+    assert path.exists()
+    path.unlink()
+
+
+def test_profile_confirmation_only_required_for_phone_changes(client):
+    register(client, "phone-change@example.com", "Phone Change")
+    headers = login(client, "phone-change@example.com", "password123")
+
+    non_phone = client.patch(
+        "/api/auth/me",
+        headers=headers,
+        json={"display_name": "Updated Name"},
+    )
+    assert non_phone.status_code == 200, non_phone.text
+    assert non_phone.json()["has_password"] is True
+
+    unconfirmed_phone = client.patch(
+        "/api/auth/me",
+        headers=headers,
+        json={"phone": "09181234567"},
+    )
+    assert unconfirmed_phone.status_code == 428, unconfirmed_phone.text
 
     confirmation = client.post(
         "/api/auth/confirm-password",
@@ -1961,19 +1987,64 @@ def test_avatar_upload_requires_profile_confirmation(client):
         **headers,
         "X-Profile-Confirmation": confirmation.json()["token"],
     }
-
-    uploaded = client.post(
-        "/api/uploads/avatar",
+    updated_phone = client.patch(
+        "/api/auth/me",
         headers=confirmed_headers,
-        files={"file": ("avatar.png", png, "image/png")},
+        json={"phone": "09181234567"},
     )
-    assert uploaded.status_code == 201, uploaded.text
-    payload = uploaded.json()
-    assert payload["size"] == len(png)
-    assert "/uploads/avatars/" in payload["url"]
-    path = Path("uploads") / urlparse(payload["url"]).path.removeprefix("/uploads/")
-    assert path.exists()
-    path.unlink()
+    assert updated_phone.status_code == 200, updated_phone.text
+    assert updated_phone.json()["phone"] == "+639181234567"
+
+    unchanged_phone = client.patch(
+        "/api/auth/me",
+        headers=headers,
+        json={"phone": "09181234567", "display_name": "Another Name"},
+    )
+    assert unchanged_phone.status_code == 200, unchanged_phone.text
+
+
+def test_social_login_user_needs_no_password_confirmation(client):
+    with SessionLocal() as db:
+        user = User(
+            email="social-profile@example.com",
+            hashed_password="unused-hash",
+            has_password=False,
+            full_name="Social Profile",
+            google_id="google-social-profile",
+            email_verified_at=utcnow(),
+            phone_e164="+639171234567",
+            phone="+639171234567",
+        )
+        db.add(user)
+        db.commit()
+        db.refresh(user)
+        user_id = user.id
+
+    exchanged = client.post(
+        "/api/auth/oauth/exchange",
+        json={"code": create_oauth_code(user_id)},
+    )
+    assert exchanged.status_code == 200, exchanged.text
+    headers = {"Authorization": f"Bearer {exchanged.json()['access_token']}"}
+
+    me = client.get("/api/auth/me", headers=headers)
+    assert me.status_code == 200, me.text
+    assert me.json()["has_password"] is False
+
+    rejected = client.post(
+        "/api/auth/confirm-password",
+        headers=headers,
+        json={"password": "anything"},
+    )
+    assert rejected.status_code == 400, rejected.text
+
+    updated = client.patch(
+        "/api/auth/me",
+        headers=headers,
+        json={"phone": "09181234567", "display_name": "Social Updated"},
+    )
+    assert updated.status_code == 200, updated.text
+    assert updated.json()["phone"] == "+639181234567"
 
 
 def test_business_photo_management(client):

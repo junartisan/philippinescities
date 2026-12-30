@@ -700,7 +700,7 @@ def test_change_password_invalidates_profile_confirmation(client):
     stale = client.patch(
         "/api/v1/profile",
         headers=confirmed,
-        json={"display_name": "Stale confirmation"},
+        json={"additional_phones": ["09181234567"]},
     )
     assert stale.status_code == 428, stale.text
 
@@ -709,7 +709,10 @@ def test_change_password_invalidates_profile_confirmation(client):
     allowed = client.patch(
         "/api/v1/profile",
         headers=fresh,
-        json={"display_name": "Fresh confirmation"},
+        json={
+            "additional_phones": ["09181234567"],
+            "display_name": "Fresh confirmation",
+        },
     )
     assert allowed.status_code == 200, allowed.text
     assert allowed.json()["user"]["display_name"] == "Fresh confirmation"
@@ -723,7 +726,15 @@ def test_account_update_requires_confirmation_and_syncs_phone(client):
         headers=headers,
         json={"display_name": "Unconfirmed"},
     )
-    assert unconfirmed.status_code == 428, unconfirmed.text
+    assert unconfirmed.status_code == 200, unconfirmed.text
+    assert unconfirmed.json()["display_name"] == "Unconfirmed"
+
+    unconfirmed_phone = client.patch(
+        "/api/auth/me",
+        headers=headers,
+        json={"phone": "09181234567"},
+    )
+    assert unconfirmed_phone.status_code == 428, unconfirmed_phone.text
 
     confirmed = _confirm_profile(client, headers)
     updated = client.patch(

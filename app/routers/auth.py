@@ -1,7 +1,7 @@
 from datetime import timedelta
 from urllib.parse import urlencode
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, Response, status
 from fastapi.responses import RedirectResponse
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy import select
@@ -16,7 +16,7 @@ from app.auth_guard import (
 )
 from app.config import settings
 from app.database import get_db
-from app.deps import get_current_active_user, get_profile_confirmation
+from app.deps import check_profile_confirmation, get_current_active_user, phone_fields_changed
 from app.models import User
 from app.oauth import (
     OAuthFlowError,
@@ -185,6 +185,11 @@ def confirm_password(
     enforce_auth_rate_limit(
         db, "profile-confirm:user", str(user.id), settings.auth_login_email_limit
     )
+    if not user.has_usable_password:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="This account uses social sign-in and has no password.",
+        )
     if not verify_password(payload.password, user.hashed_password):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -222,6 +227,7 @@ def change_password(
             detail="New password must be different from your current password",
         )
     user.hashed_password = hash_password(payload.new_password)
+    user.has_password = True
     db.add(user)
     db.commit()
     return MessageOut(message="Password updated.")
@@ -425,6 +431,7 @@ def reset_password(payload: ResetPasswordRequest, db: Session = Depends(get_db))
     if user is None or not user.is_active:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid or expired password reset link")
     user.hashed_password = hash_password(payload.password)
+    user.has_password = True
     db.add(user)
     db.commit()
     return MessageOut(message="Password reset successful. You can now log in.")
@@ -547,10 +554,13 @@ def read_me(user: User = Depends(get_current_active_user)):
 @router.patch("/me", response_model=UserOut)
 def update_me(
     payload: UserUpdate,
-    user: User = Depends(get_profile_confirmation),
+    confirmation_token: str | None = Header(default=None, alias="X-Profile-Confirmation"),
+    user: User = Depends(get_current_active_user),
     db: Session = Depends(get_db),
 ):
     data = payload.model_dump(exclude_unset=True)
+    if phone_fields_changed(user, data):
+        check_profile_confirmation(user, confirmation_token)
     if "full_name" in data and data["full_name"] is None:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST, detail="full_name cannot be null"

@@ -258,6 +258,11 @@ class UserOut(ORMModel):
     is_active: bool
     email_verified_at: datetime | None = None
     two_factor_enabled: bool = False
+    has_password: bool = Field(
+        default=True,
+        validation_alias="has_usable_password",
+        serialization_alias="has_password",
+    )
     created_at: datetime
 
     @model_validator(mode="after")

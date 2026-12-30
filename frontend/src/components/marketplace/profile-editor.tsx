@@ -69,6 +69,13 @@ export function ProfileEditor({ profile, cities, onSaved }: Props) {
       setError(addressError);
       return;
     }
+    const phoneChanged =
+      mobile.primary !==
+        (profile.user.phone_e164 ?? profile.user.phone) ||
+      JSON.stringify(mobile.additional) !==
+        JSON.stringify(profile.user.additional_phones ?? []);
+    const needsConfirmation =
+      profile.user.has_password !== false && phoneChanged;
     setSaving(true);
     try {
       const body = {
@@ -84,23 +91,30 @@ export function ProfileEditor({ profile, cities, onSaved }: Props) {
         landmark_note: address.landmarkNote || null,
         is_provider_active: providerActive,
       };
-      let confirmation = await ensureConfirmation();
       let next: UnifiedProfile;
-      try {
+      if (!needsConfirmation) {
         next = await api<UnifiedProfile>("/api/v1/profile", {
           method: "PATCH",
-          headers: { "X-Profile-Confirmation": confirmation },
           body,
         });
-      } catch (err) {
-        if (!(err instanceof ApiError) || err.status !== 428) throw err;
-        clearConfirmation();
-        confirmation = await ensureConfirmation();
-        next = await api<UnifiedProfile>("/api/v1/profile", {
-          method: "PATCH",
-          headers: { "X-Profile-Confirmation": confirmation },
-          body,
-        });
+      } else {
+        let confirmation = await ensureConfirmation();
+        try {
+          next = await api<UnifiedProfile>("/api/v1/profile", {
+            method: "PATCH",
+            headers: { "X-Profile-Confirmation": confirmation },
+            body,
+          });
+        } catch (err) {
+          if (!(err instanceof ApiError) || err.status !== 428) throw err;
+          clearConfirmation();
+          confirmation = await ensureConfirmation();
+          next = await api<UnifiedProfile>("/api/v1/profile", {
+            method: "PATCH",
+            headers: { "X-Profile-Confirmation": confirmation },
+            body,
+          });
+        }
       }
       onSaved(next);
       setMessage("Profile updated.");

@@ -212,6 +212,7 @@ class SeekerProfileOut(ServiceBaseModel):
     google_maps_url: str | None
     landmark_note: str | None
     is_provider_active: bool
+    has_password: bool = True
     saved_addresses: list[dict[str, Any]]
     household_tags: list[str]
     category_preferences: dict[str, Any]

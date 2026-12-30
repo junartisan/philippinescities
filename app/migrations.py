@@ -35,6 +35,8 @@ def _ensure_schema_unlocked(engine: Engine) -> None:
 
     existing = {column["name"] for column in inspector.get_columns("users")}
     with engine.begin() as connection:
+        if "has_password" not in existing:
+            connection.exec_driver_sql("ALTER TABLE users ADD COLUMN has_password BOOLEAN")
         if "avatar_url" not in existing:
             connection.exec_driver_sql("ALTER TABLE users ADD COLUMN avatar_url VARCHAR(500)")
         if "google_id" not in existing:

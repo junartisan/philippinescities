@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
 from pydantic import BaseModel
 
 from app.config import settings
-from app.deps import get_current_active_user, get_current_admin, get_profile_confirmation
+from app.deps import get_current_active_user, get_current_admin
 from app.models import User, utcnow
 
 router = APIRouter(prefix="/uploads", tags=["Uploads"])
@@ -101,7 +101,7 @@ async def upload_cover_image(
 )
 async def upload_avatar(
     file: UploadFile = File(...),
-    _: User = Depends(get_profile_confirmation),
+    _: User = Depends(get_current_active_user),
 ):
     content_type = (file.content_type or "").lower()
     if content_type not in ALLOWED_IMAGE_TYPES:

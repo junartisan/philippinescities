@@ -3,12 +3,12 @@ from __future__ import annotations
 import re
 from typing import Any, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, status
 from sqlalchemy import func, or_, select, update
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.deps import get_current_active_user, get_profile_confirmation
+from app.deps import check_profile_confirmation, get_current_active_user, phone_fields_changed
 from app.models import User
 from app.service_models import (
     Booking,
@@ -312,6 +312,7 @@ def _seeker_profile_out(
         google_maps_url=user.google_maps_url,
         landmark_note=user.landmark_note,
         is_provider_active=user.is_provider_active,
+        has_password=user.has_usable_password,
         saved_addresses=profile.saved_addresses or [],
         household_tags=profile.household_tags or [],
         category_preferences=profile.category_preferences or {},
@@ -635,10 +636,13 @@ def get_profile(
 @router.patch("/profile", response_model=UnifiedProfileOut)
 def update_profile(
     payload: UnifiedProfileUpdate,
-    user: User = Depends(get_profile_confirmation),
+    confirmation_token: str | None = Header(default=None, alias="X-Profile-Confirmation"),
+    user: User = Depends(get_current_active_user),
     db: Session = Depends(get_db),
 ):
     updates = payload.model_dump(exclude_unset=True)
+    if phone_fields_changed(user, updates):
+        check_profile_confirmation(user, confirmation_token)
     for field in (
         "display_name",
         "address",

@@ -4,6 +4,7 @@ import enum
 from datetime import datetime, timezone
 
 from sqlalchemy import (
+    Boolean,
     CheckConstraint,
     Column,
     DateTime,
@@ -208,6 +209,7 @@ class User(TimestampMixin, Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     email: Mapped[str] = mapped_column(String(255), unique=True, index=True, nullable=False)
     hashed_password: Mapped[str] = mapped_column(String(255), nullable=False)
+    has_password: Mapped[bool | None] = mapped_column(Boolean, default=True, nullable=True)
     full_name: Mapped[str] = mapped_column(String(120), nullable=False)
     display_name: Mapped[str | None] = mapped_column(String(120))
     phone: Mapped[str | None] = mapped_column(String(30))
@@ -312,6 +314,12 @@ class User(TimestampMixin, Base):
         "BusinessInvitation",
         foreign_keys="BusinessInvitation.invited_by_id",
     )
+
+    @property
+    def has_usable_password(self) -> bool:
+        if self.has_password is not None:
+            return self.has_password
+        return not (self.google_id or self.facebook_id)
 
 
 class Category(TimestampMixin, Base):

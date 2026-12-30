@@ -332,6 +332,7 @@ def resolve_oauth_user(db: Session, provider: str, profile: OAuthProfile) -> Use
         user = User(
             email=profile.email,
             hashed_password=hash_password(secrets.token_urlsafe(32)),
+            has_password=False,
             full_name=profile.full_name,
             avatar_url=profile.avatar_url,
             role=UserRole.user,
