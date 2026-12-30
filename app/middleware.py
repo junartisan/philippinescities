@@ -238,8 +238,12 @@ class TrustedClientIPMiddleware:
         if path in self.exempt_paths or path.startswith("/uploads/"):
             await self.app(scope, receive, send)
             return
-        ip = client_ip(Request(scope))
-        if ip not in self.allowed:
+        client = scope.get("client")
+        peer = (client[0] if client else "") or ""
+        forwarded = client_ip(Request(scope))
+        # Trust direct peer (e.g. local/server-side proxy) or an allowlisted forwarded IP.
+        ip = peer if peer and peer not in {"", "unknown"} else forwarded
+        if ip not in self.allowed and forwarded not in self.allowed:
             response = JSONResponse({"detail": "Forbidden"}, status_code=403)
             await response(scope, receive, send)
             return
