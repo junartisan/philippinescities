@@ -261,9 +261,56 @@ export function AdminSettingsClient({ initialTab = "integrations" }: { initialTa
           {notice ? <Alert tone="success">{notice}</Alert> : null}
           <form onSubmit={submit} className="space-y-6 rounded-2xl border border-stone-200 bg-white p-6 shadow-sm">
             <div>
-              <h3 className="text-base font-semibold text-slate-900">Facebook login</h3>
+              <h3 className="text-base font-semibold text-slate-900">Social login</h3>
               <p className="mt-1 text-sm text-slate-500">
-                Set the Facebook app credentials used by “Continue with Facebook”. Leave blank to fall back to server environment values.
+                Turn social sign-in on or off. A provider also needs valid credentials configured to appear on the login page.
+              </p>
+            </div>
+            <div className="space-y-3">
+              <label className="flex items-center justify-between gap-4 rounded-xl border border-stone-200 p-4">
+                <div>
+                  <p className="text-sm font-semibold text-slate-900">Enable social login</p>
+                  <p className="mt-0.5 text-xs text-slate-500">Master switch for Google and Facebook sign-in.</p>
+                </div>
+                <input
+                  type="checkbox"
+                  className="h-4 w-4 rounded border-stone-300 text-violet-600"
+                  checked={form.social_login_enabled}
+                  onChange={(e) => setForm((c) => ({ ...c, social_login_enabled: e.target.checked }))}
+                />
+              </label>
+              <label className="flex items-center justify-between gap-4 rounded-xl border border-stone-200 p-4">
+                <div>
+                  <p className="text-sm font-semibold text-slate-900">Google login</p>
+                  <p className="mt-0.5 text-xs text-slate-500">Uses the server&apos;s Google OAuth credentials.</p>
+                </div>
+                <input
+                  type="checkbox"
+                  className="h-4 w-4 rounded border-stone-300 text-violet-600"
+                  checked={form.google_login_enabled}
+                  onChange={(e) => setForm((c) => ({ ...c, google_login_enabled: e.target.checked }))}
+                  disabled={!form.social_login_enabled}
+                />
+              </label>
+              <label className="flex items-center justify-between gap-4 rounded-xl border border-stone-200 p-4">
+                <div>
+                  <p className="text-sm font-semibold text-slate-900">Facebook login</p>
+                  <p className="mt-0.5 text-xs text-slate-500">Uses the Facebook app credentials below.</p>
+                </div>
+                <input
+                  type="checkbox"
+                  className="h-4 w-4 rounded border-stone-300 text-violet-600"
+                  checked={form.facebook_login_enabled}
+                  onChange={(e) => setForm((c) => ({ ...c, facebook_login_enabled: e.target.checked }))}
+                  disabled={!form.social_login_enabled}
+                />
+              </label>
+            </div>
+
+            <div className="border-t border-stone-200 pt-5">
+              <h4 className="text-sm font-semibold text-slate-900">Facebook app credentials</h4>
+              <p className="mt-1 text-sm text-slate-500">
+                Used by “Continue with Facebook”. Leave blank to fall back to server environment values.
               </p>
             </div>
             <Field label="Facebook App ID" htmlFor="facebook_app_id">
