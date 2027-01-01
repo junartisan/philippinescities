@@ -27,12 +27,14 @@ type HomeClientProps = {
   initialCategories: Category[];
   initialCities: City[];
   initialBusinessList: BusinessList;
+  bannerUrl?: string | null;
 };
 
 export default function HomePage({
   initialCategories,
   initialCities,
   initialBusinessList,
+  bannerUrl,
 }: HomeClientProps) {
   const router = useRouter();
   const { user } = useAuth();
@@ -54,7 +56,7 @@ export default function HomePage({
     <div>
       <section
         className="relative isolate overflow-hidden bg-emerald-950 bg-cover bg-center text-white"
-        style={{ backgroundImage: "url('/hero-philippines.svg')" }}
+        style={{ backgroundImage: `url('${(bannerUrl || "/hero-philippines.svg").replace(/'/g, "\\'")}')` }}
       >
         <div className="absolute inset-0 bg-gradient-to-r from-emerald-950/90 via-emerald-950/45 to-transparent" />
         <div className="absolute inset-0 bg-gradient-to-t from-emerald-950/70 via-transparent to-emerald-950/20" />

@@ -8,6 +8,7 @@ const empty: SiteSettings = {
   google_adsense_slot: null,
   site_logo_url: null,
   site_favicon_url: null,
+  landing_banner_url: null,
 };
 
 export async function getPublicSiteSettings(): Promise<SiteSettings> {

@@ -14,6 +14,7 @@ PUBLIC_KEYS = {
     "google_adsense_slot",
     "site_logo_url",
     "site_favicon_url",
+    "landing_banner_url",
 }
 
 

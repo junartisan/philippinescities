@@ -116,6 +116,7 @@ SITE_SETTING_KEYS = {
     "google_adsense_slot",
     "site_logo_url",
     "site_favicon_url",
+    "landing_banner_url",
     "facebook_app_id",
     "facebook_app_secret",
     "facebook_graph_version",

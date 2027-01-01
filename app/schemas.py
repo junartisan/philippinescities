@@ -1333,6 +1333,7 @@ class SiteSettingOut(StrictModel):
     google_adsense_slot: str | None = None
     site_logo_url: str | None = None
     site_favicon_url: str | None = None
+    landing_banner_url: str | None = None
 
 
 class SiteSettingUpdate(StrictModel):
@@ -1341,6 +1342,7 @@ class SiteSettingUpdate(StrictModel):
     google_adsense_slot: str | None = Field(default=None, max_length=100)
     site_logo_url: str | None = Field(default=None, max_length=500)
     site_favicon_url: str | None = Field(default=None, max_length=500)
+    landing_banner_url: str | None = Field(default=None, max_length=500)
 
     @field_validator(
         "google_analytics_id",
@@ -1354,7 +1356,7 @@ class SiteSettingUpdate(StrictModel):
         value = value.strip()
         return value or None
 
-    @field_validator("site_logo_url", "site_favicon_url")
+    @field_validator("site_logo_url", "site_favicon_url", "landing_banner_url")
     @classmethod
     def _clean_url(cls, value: str | None) -> str | None:
         if value is None:

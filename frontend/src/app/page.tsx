@@ -1,14 +1,16 @@
 import { StructuredData } from "@/components/structured-data";
 import { absoluteUrl } from "@/lib/seo";
 import { fetchSeoData } from "@/lib/server-data";
+import { getPublicSiteSettings } from "@/lib/site-settings";
 import type { BusinessList, Category, City } from "@/lib/types";
 import HomeClient from "./home-client";
 
 export default async function HomePage() {
-  const [categories, cities, businessList] = await Promise.all([
+  const [categories, cities, businessList, settings] = await Promise.all([
     fetchSeoData<Category[]>("/api/categories"),
     fetchSeoData<City[]>("/api/cities"),
     fetchSeoData<BusinessList>("/api/businesses?page=1&page_size=6"),
+    getPublicSiteSettings(),
   ]);
 
   const featured = businessList?.items ?? [];
@@ -33,6 +35,7 @@ export default async function HomePage() {
         initialBusinessList={
           businessList ?? { items: [], total: 0, page: 1, page_size: 6, pages: 0 }
         }
+        bannerUrl={settings.landing_banner_url}
       />
     </>
   );

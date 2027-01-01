@@ -308,6 +308,7 @@ export interface SiteSettings {
   google_adsense_slot: string | null;
   site_logo_url: string | null;
   site_favicon_url: string | null;
+  landing_banner_url: string | null;
 }
 
 export interface AdminSiteSettings extends SiteSettings {

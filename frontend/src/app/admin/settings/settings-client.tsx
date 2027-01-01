@@ -16,12 +16,13 @@ import { cn } from "@/lib/utils";
 import type { AdminSiteSettings, FeaturedPlan, SubscriptionPlan } from "@/lib/types";
 import { AdminPaymentsClient } from "../payments/payments-client";
 
-type Tab = "integrations" | "facebook" | "branding" | "payments" | "plans";
+type Tab = "integrations" | "facebook" | "branding" | "banner" | "payments" | "plans";
 
 const tabs: Array<{ value: Tab; label: string }> = [
   { value: "integrations", label: "Google Analytics & Ads" },
   { value: "facebook", label: "Social login" },
   { value: "branding", label: "Logo & favicon" },
+  { value: "banner", label: "Landing banner" },
   { value: "payments", label: "Payments" },
   { value: "plans", label: "Subscription plans" },
 ];
@@ -33,6 +34,7 @@ export function AdminSettingsClient({ initialTab = "integrations" }: { initialTa
   const tabParam = searchParams.get("tab");
   const tab: Tab =
     tabParam === "branding" ||
+    tabParam === "banner" ||
     tabParam === "payments" ||
     tabParam === "plans" ||
     tabParam === "facebook"
@@ -45,6 +47,7 @@ export function AdminSettingsClient({ initialTab = "integrations" }: { initialTa
     google_adsense_slot: "",
     site_logo_url: "",
     site_favicon_url: "",
+    landing_banner_url: "",
     facebook_app_id: "",
     facebook_app_secret: "",
     facebook_graph_version: "v23.0",
@@ -54,7 +57,7 @@ export function AdminSettingsClient({ initialTab = "integrations" }: { initialTa
   });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [uploading, setUploading] = useState<"logo" | "favicon" | null>(null);
+  const [uploading, setUploading] = useState<"logo" | "favicon" | "banner" | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [plans, setPlans] = useState<SubscriptionPlan[]>([]);
@@ -77,6 +80,7 @@ export function AdminSettingsClient({ initialTab = "integrations" }: { initialTa
           google_adsense_slot: data.google_adsense_slot ?? "",
           site_logo_url: data.site_logo_url ?? "",
           site_favicon_url: data.site_favicon_url ?? "",
+          landing_banner_url: data.landing_banner_url ?? "",
           facebook_app_id: data.facebook_app_id ?? "",
           facebook_app_secret: data.facebook_app_secret ?? "",
           facebook_graph_version: data.facebook_graph_version ?? "v23.0",
@@ -104,7 +108,7 @@ export function AdminSettingsClient({ initialTab = "integrations" }: { initialTa
     router.replace(`${pathname}?${params.toString()}`);
   }
 
-  async function uploadBranding(kind: "logo" | "favicon", file: File) {
+  async function uploadBranding(kind: "logo" | "favicon" | "banner", file: File) {
     setUploading(kind);
     setError("");
     setNotice("");
@@ -115,13 +119,15 @@ export function AdminSettingsClient({ initialTab = "integrations" }: { initialTa
         method: "POST",
         formData,
       });
-      setForm((current) => ({
-        ...current,
-        [kind === "logo" ? "site_logo_url" : "site_favicon_url"]: result.url,
-      }));
-      setNotice(
-        `${kind === "logo" ? "Logo" : "Favicon"} uploaded. Click “Save settings” to apply.`,
-      );
+      const key =
+        kind === "logo"
+          ? "site_logo_url"
+          : kind === "favicon"
+            ? "site_favicon_url"
+            : "landing_banner_url";
+      const label = kind === "logo" ? "Logo" : kind === "favicon" ? "Favicon" : "Landing banner";
+      setForm((current) => ({ ...current, [key]: result.url }));
+      setNotice(`${label} uploaded. Click “Save settings” to apply.`);
     } catch (err) {
       setError(errorMessage(err));
     } finally {
@@ -129,11 +135,14 @@ export function AdminSettingsClient({ initialTab = "integrations" }: { initialTa
     }
   }
 
-  function clearBranding(kind: "logo" | "favicon") {
-    setForm((current) => ({
-      ...current,
-      [kind === "logo" ? "site_logo_url" : "site_favicon_url"]: "",
-    }));
+  function clearBranding(kind: "logo" | "favicon" | "banner") {
+    const key =
+      kind === "logo"
+        ? "site_logo_url"
+        : kind === "favicon"
+          ? "site_favicon_url"
+          : "landing_banner_url";
+    setForm((current) => ({ ...current, [key]: "" }));
     setNotice("");
   }
 
@@ -151,6 +160,7 @@ export function AdminSettingsClient({ initialTab = "integrations" }: { initialTa
           google_adsense_slot: form.google_adsense_slot.trim() || null,
           site_logo_url: form.site_logo_url.trim() || null,
           site_favicon_url: form.site_favicon_url.trim() || null,
+          landing_banner_url: form.landing_banner_url.trim() || null,
           facebook_app_id: form.facebook_app_id.trim() || null,
           facebook_app_secret: form.facebook_app_secret.trim() || null,
           facebook_graph_version: form.facebook_graph_version.trim() || null,
@@ -165,6 +175,7 @@ export function AdminSettingsClient({ initialTab = "integrations" }: { initialTa
         google_adsense_slot: saved.google_adsense_slot ?? "",
         site_logo_url: saved.site_logo_url ?? "",
         site_favicon_url: saved.site_favicon_url ?? "",
+        landing_banner_url: saved.landing_banner_url ?? "",
         facebook_app_id: saved.facebook_app_id ?? "",
         facebook_app_secret: saved.facebook_app_secret ?? "",
         facebook_graph_version: saved.facebook_graph_version ?? "v23.0",
@@ -401,7 +412,37 @@ export function AdminSettingsClient({ initialTab = "integrations" }: { initialTa
           {error ? <Alert>{error}</Alert> : null}
           {notice ? <Alert tone="success">{notice}</Alert> : null}
 
-          {tab === "branding" ? (
+          {tab === "banner" ? (
+            <form onSubmit={submit} className="space-y-6 rounded-2xl border border-stone-200 bg-white p-6 shadow-sm">
+              <div>
+                <h3 className="text-base font-semibold text-slate-900">Landing page banner</h3>
+                <p className="mt-1 text-sm text-slate-500">Upload the hero banner image shown on the home page. Leave empty to use the default banner.</p>
+              </div>
+              <div className="overflow-hidden rounded-xl border border-stone-200 bg-stone-50">
+                <div className="aspect-[21/9] bg-cover bg-center" style={{ backgroundImage: `url('${(form.landing_banner_url || "/hero-philippines.svg").replace(/'/g, "\\'")}')` }} aria-label="Landing banner preview" role="img" />
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <label className={cn(buttonClass("secondary", "sm"), uploading ? "cursor-not-allowed opacity-60" : "cursor-pointer")}>
+                  {uploading === "banner" ? <Spinner className="h-4 w-4" /> : <Upload className="h-4 w-4" />}
+                  {form.landing_banner_url ? "Replace banner" : "Upload banner"}
+                  <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" className="sr-only" disabled={uploading !== null}
+                    onChange={(event) => { const file = event.target.files?.[0]; if (file) void uploadBranding("banner", file); event.target.value = ""; }} />
+                </label>
+                {form.landing_banner_url ? (
+                  <button type="button" onClick={() => clearBranding("banner")} className={buttonClass("ghost", "sm")}>
+                    <Trash2 className="h-4 w-4" />Remove
+                  </button>
+                ) : null}
+              </div>
+              <div className="flex items-center gap-3">
+                <button type="submit" className={buttonClass("primary")} disabled={saving || uploading !== null}>
+                  {saving ? <Spinner className="h-4 w-4" /> : null}
+                  Save settings
+                </button>
+                <p className="text-xs text-slate-500">Changes apply on the next page load.</p>
+              </div>
+            </form>
+          ) : tab === "branding" ? (
             <form
               onSubmit={submit}
               className="space-y-6 rounded-2xl border border-stone-200 bg-white p-6 shadow-sm"
