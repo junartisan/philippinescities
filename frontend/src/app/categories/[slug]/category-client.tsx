@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { ArrowRight, ChevronRight, MapPin, Plus, Shapes } from "lucide-react";
 import { api, errorMessage } from "@/lib/api";
+import { categoryDepth } from "@/lib/category-tree";
 import { AdSlot } from "@/components/adsense";
 import { BusinessCard } from "@/components/business-card";
 import { CategoryIcon } from "@/components/category-icon";
@@ -34,17 +35,7 @@ export default function CategoryDetailPage({
   const [category, setCategory] = useState<Category | null>(
     initialCategory ?? null,
   );
-  const [parent, setParent] = useState<Category | null>(
-    initialCategory?.parent_id
-      ? initialCategories.find((item) => item.id === initialCategory.parent_id) ??
-          null
-      : null,
-  );
-  const [children, setChildren] = useState<Category[]>(
-    initialCategory
-      ? initialCategories.filter((item) => item.parent_id === initialCategory.id)
-      : [],
-  );
+  const [allCategories, setAllCategories] = useState<Category[]>(initialCategories);
   const [businesses, setBusinesses] = useState<Business[]>(initialBusinesses);
   const [loading, setLoading] = useState(!initialCategory);
   const [error, setError] = useState("");
@@ -71,14 +62,7 @@ export default function CategoryDetailPage({
         ]);
         if (!active) return;
         setCategory(detail);
-        setParent(
-          detail.parent_id
-            ? allCategories.find((item) => item.id === detail.parent_id) ?? null
-            : null,
-        );
-        setChildren(
-          allCategories.filter((item) => item.parent_id === detail.id),
-        );
+        setAllCategories(allCategories);
         setBusinesses(list.items);
         setError("");
       } catch (err) {
@@ -114,6 +98,17 @@ export default function CategoryDetailPage({
   }
 
   const accent = accentFor(category.id);
+  const byId = new Map(allCategories.map((item) => [item.id, item]));
+  const ancestors: Category[] = [];
+  let ancestor = category.parent_id ? byId.get(category.parent_id) : undefined;
+  const seen = new Set<number>([category.id]);
+  while (ancestor && !seen.has(ancestor.id)) {
+    seen.add(ancestor.id);
+    ancestors.unshift(ancestor);
+    ancestor = ancestor.parent_id ? byId.get(ancestor.parent_id) : undefined;
+  }
+  const children = allCategories.filter((item) => item.parent_id === category.id);
+  const depth = categoryDepth(allCategories, category);
 
   return (
     <div>
@@ -147,19 +142,19 @@ export default function CategoryDetailPage({
                   All categories
                 </Link>
               </li>
-              {parent ? (
-                <Fragment key={`parent-${parent.id}`}>
+              {ancestors.map((item) => (
+                <Fragment key={`ancestor-${item.id}`}>
                   <ChevronRight className="h-3.5 w-3.5 text-slate-300" />
                   <li>
                     <Link
-                      href={`/categories/${parent.slug}`}
+                      href={`/categories/${item.slug}`}
                       className="transition hover:text-emerald-700"
                     >
-                      {parent.name}
+                      {item.name}
                     </Link>
                   </li>
                 </Fragment>
-              ) : null}
+              ))}
               <ChevronRight className="h-3.5 w-3.5 text-slate-300" />
               <li aria-current="page" className="font-medium text-slate-700">
                 {category.name}
@@ -198,7 +193,7 @@ export default function CategoryDetailPage({
         {children.length > 0 ? (
           <div className="mb-10">
             <h2 className="text-lg font-semibold text-slate-900">
-              Subcategories
+              {depth === 0 ? "Subcategories" : "Sub-subcategories"}
             </h2>
             <div className="mt-3 flex flex-wrap gap-2">
               {children.map((child) => (

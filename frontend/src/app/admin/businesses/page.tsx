@@ -19,6 +19,7 @@ import {
 import { api, errorMessage } from "@/lib/api";
 import { useAuth } from "@/components/auth-provider";
 import { hasRole } from "@/lib/roles";
+import { categoryDepth, categoryDescendants, categoryPath } from "@/lib/category-tree";
 import {
   Alert,
   Badge,
@@ -69,26 +70,14 @@ export default function AdminBusinessesPage() {
   const [rejectId, setRejectId] = useState<number | null>(null);
   const [reason, setReason] = useState("");
 
-  const categoriesById = new Map(categories.map((category) => [category.id, category]));
-  const categoryLabel = (category: Pick<Category, "id" | "name" | "parent_id">) => {
-    if (!category.parent_id) return category.name;
-    const parent = categoriesById.get(category.parent_id);
-    return parent ? `${parent.name} › ${category.name}` : category.name;
-  };
+  const categoryLabel = (category: Pick<Category, "id" | "name" | "parent_id">) =>
+    categoryPath(categories, category, " › ");
   const mainCategories = categories
     .filter((category) => category.parent_id === null)
     .sort((a, b) => a.name.localeCompare(b.name));
-  const childCategories = (parentId: number) =>
-    categories
-      .filter((category) => category.parent_id === parentId)
-      .sort((a, b) => a.name.localeCompare(b.name));
-  const orphanChildren = categories
-    .filter(
-      (category) =>
-        category.parent_id !== null &&
-        !categories.some((item) => item.id === category.parent_id),
-    )
-    .sort((a, b) => a.name.localeCompare(b.name));
+  const orphanCategories = categories
+    .filter((category) => category.parent_id !== null && !categories.some((item) => item.id === category.parent_id))
+    .sort((a, b) => categoryLabel(a).localeCompare(categoryLabel(b)));
 
   const cityLabel = (city: Pick<City, "name" | "province">) =>
     city.province ? `${city.name}, ${city.province}` : city.name;
@@ -243,8 +232,8 @@ export default function AdminBusinessesPage() {
         >
           <option value="">All business categories</option>
           {mainCategories.map((parent) => {
-            const children = childCategories(parent.id);
-            if (children.length === 0) {
+            const kids = categoryDescendants(categories, parent.id);
+            if (kids.length === 0) {
               return (
                 <option key={parent.id} value={parent.id}>
                   {parent.name}
@@ -254,17 +243,17 @@ export default function AdminBusinessesPage() {
             return (
               <optgroup key={parent.id} label={parent.name}>
                 <option value={parent.id}>{parent.name} (all)</option>
-                {children.map((child) => (
+                {kids.map((child) => (
                   <option key={child.id} value={child.id}>
-                    {child.name}
+                    {"— ".repeat(categoryDepth(categories, child) - 1)}{child.name}
                   </option>
                 ))}
               </optgroup>
             );
           })}
-          {orphanChildren.length > 0 ? (
+          {orphanCategories.length > 0 ? (
             <optgroup label="Other categories">
-              {orphanChildren.map((category) => (
+              {orphanCategories.map((category) => (
                 <option key={category.id} value={category.id}>
                   {categoryLabel(category)}
                 </option>

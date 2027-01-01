@@ -6,7 +6,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models import Business, BusinessStatus, CityPost
+from app.models import Business, BusinessStatus, Category, CityPost
 
 
 def slugify(value: str) -> str:
@@ -590,3 +590,55 @@ def seo_summary(value: str, title: str = "", limit: int = 160) -> str:
 
 def plain_text_length(value: str) -> int:
     return len(re.sub(r"\s+", "", plain_text(value)))
+
+
+def category_depth(db: Session, category: Category) -> int:
+    depth = 0
+    current = category
+    seen: set[int] = set()
+    while current.parent_id is not None and current.id not in seen:
+        seen.add(current.id)
+        parent = db.get(Category, current.parent_id)
+        if parent is None:
+            break
+        depth += 1
+        current = parent
+    return depth
+
+
+def category_descendant_ids(db: Session, category_id: int) -> list[int]:
+    rows = db.execute(select(Category.id, Category.parent_id)).all()
+    children_by_parent: dict[int, list[int]] = {}
+    for cid, parent_id in rows:
+        if parent_id is not None:
+            children_by_parent.setdefault(parent_id, []).append(cid)
+    result: list[int] = []
+    seen = {category_id}
+    queue = [category_id]
+    while queue:
+        for child_id in children_by_parent.get(queue.pop(0), []):
+            if child_id not in seen:
+                seen.add(child_id)
+                result.append(child_id)
+                queue.append(child_id)
+    return result
+
+
+def category_subtree_height(db: Session, category_id: int) -> int:
+    rows = db.execute(select(Category.id, Category.parent_id)).all()
+    children_by_parent: dict[int, list[int]] = {}
+    for cid, parent_id in rows:
+        if parent_id is not None:
+            children_by_parent.setdefault(parent_id, []).append(cid)
+    heights: dict[int, int] = {}
+
+    def height(cid: int, active: set[int]) -> int:
+        if cid in heights:
+            return heights[cid]
+        active = active | {cid}
+        kids = [k for k in children_by_parent.get(cid, []) if k not in active]
+        result = 0 if not kids else 1 + max(height(k, active) for k in kids)
+        heights[cid] = result
+        return result
+
+    return height(category_id, set())

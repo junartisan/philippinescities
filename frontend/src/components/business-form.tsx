@@ -13,6 +13,7 @@ import {
   Save,
 } from "lucide-react";
 import { api, errorMessage } from "@/lib/api";
+import { categoryDepth, categoryDescendants, categoryPath } from "@/lib/category-tree";
 import type {
   Business,
   BusinessBrief,
@@ -584,17 +585,27 @@ export function BusinessForm({ business, adminMode = false }: { business?: Busin
                 <Field label="Primary category" htmlFor="category_id" hint={categoryLimit > 1 ? `Your plan includes up to ${categoryLimit} categories. Choose additional categories below.` : undefined}>
                   <select id="category_id" className={selectClass} value={form.category_id} onChange={(event) => update("category_id", event.target.value)} disabled={optionsLoading} required>
                     <option value="">{optionsLoading ? "Loading categories…" : "Select a category"}</option>
-                    {categories.filter((category) => category.parent_id === null).map((parent) => (
-                      <optgroup key={parent.id} label={parent.name}>
-                        <option value={parent.id}>{parent.name} - all</option>
-                        {categories.filter((child) => child.parent_id === parent.id).map((child) => (
-                          <option key={child.id} value={child.id}>{child.name}</option>
-                        ))}
-                      </optgroup>
-                    ))}
-                    {categories.filter((category) => category.parent_id !== null && !categories.some((item) => item.id === category.parent_id)).map((category) => (
-                      <option key={category.id} value={category.id}>{category.name}</option>
-                    ))}
+                    {categories
+                      .filter((category) => category.parent_id === null)
+                      .sort((a, b) => a.name.localeCompare(b.name))
+                      .map((parent) => (
+                        <optgroup key={parent.id} label={parent.name}>
+                          <option value={parent.id}>{parent.name} (all)</option>
+                          {categoryDescendants(categories, parent.id).map((child) => (
+                            <option key={child.id} value={child.id}>
+                              {"— ".repeat(categoryDepth(categories, child))}{child.name}
+                            </option>
+                          ))}
+                        </optgroup>
+                      ))}
+                    {categories
+                      .filter((category) => category.parent_id !== null && !categories.some((item) => item.id === category.parent_id))
+                      .sort((a, b) => categoryPath(categories, a).localeCompare(categoryPath(categories, b)))
+                      .map((category) => (
+                        <option key={category.id} value={category.id}>
+                          {categoryPath(categories, category)}
+                        </option>
+                      ))}
                   </select>
                 </Field>
                 {categoryLimit > 1 ? (
@@ -604,23 +615,30 @@ export function BusinessForm({ business, adminMode = false }: { business?: Busin
                       <p className="text-xs text-slate-500">{selectedCategoryIds.length} / {categoryLimit} selected</p>
                     </div>
                     <div className="mt-3 grid max-h-64 gap-3 overflow-y-auto sm:grid-cols-2">
-                      {categories.map((category) => {
-                        const value = String(category.id);
-                        const isPrimary = value === form.category_id;
-                        const checked = isPrimary || selectedCategoryIds.includes(value);
-                        const disabled = !checked && selectedCategoryIds.length >= categoryLimit;
-                        return (
-                          <label key={category.id} className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-sm ${checked ? "border-emerald-300 bg-emerald-50 text-emerald-900" : "border-stone-200 bg-white text-slate-700"} ${disabled ? "opacity-50" : "cursor-pointer"}`}>
-                            <input
-                              type="checkbox"
-                              checked={checked}
-                              disabled={disabled || optionsLoading || isPrimary}
-                              onChange={() => toggleCategory(value)}
-                            />
-                            <span className="truncate">{category.name}</span>
-                          </label>
-                        );
-                      })}
+                      {[...categories]
+                        .sort((a, b) =>
+                          categoryPath(categories, a)
+                            .toLowerCase()
+                            .localeCompare(categoryPath(categories, b).toLowerCase()),
+                        )
+                        .map((category) => {
+                          const value = String(category.id);
+                          const isPrimary = value === form.category_id;
+                          const checked = isPrimary || selectedCategoryIds.includes(value);
+                          const disabled = !checked && selectedCategoryIds.length >= categoryLimit;
+                          const fullPath = categoryPath(categories, category);
+                          return (
+                            <label key={category.id} className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-sm ${checked ? "border-emerald-300 bg-emerald-50 text-emerald-900" : "border-stone-200 bg-white text-slate-700"} ${disabled ? "opacity-50" : "cursor-pointer"}`} title={fullPath}>
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                disabled={disabled || optionsLoading || isPrimary}
+                                onChange={() => toggleCategory(value)}
+                              />
+                              <span className="truncate">{fullPath}</span>
+                            </label>
+                          );
+                        })}
                     </div>
                     <p className="mt-3 text-xs text-slate-500">Your listing will appear in every selected category. The first category is the primary one.</p>
                   </div>

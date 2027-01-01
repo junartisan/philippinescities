@@ -12,6 +12,7 @@ import {
 import { useSearchParams } from "next/navigation";
 import { ChevronRight, RotateCcw, Search, Store } from "lucide-react";
 import { api, errorMessage } from "@/lib/api";
+import { categoryDepth, categoryDescendants, categoryPath } from "@/lib/category-tree";
 import { AdSlot } from "@/components/adsense";
 import { BusinessCard } from "@/components/business-card";
 import {
@@ -353,16 +354,15 @@ export function DirectoryClient({
               <option value="">All categories</option>
               {categories
                 .filter((category) => category.parent_id === null)
+                .sort((a, b) => a.name.localeCompare(b.name))
                 .map((parent) => (
                   <optgroup key={parent.id} label={parent.name}>
-                    <option value={parent.id}>{parent.name} - all</option>
-                    {categories
-                      .filter((child) => child.parent_id === parent.id)
-                      .map((child) => (
-                        <option key={child.id} value={child.id}>
-                          {child.name}
-                        </option>
-                      ))}
+                    <option value={parent.id}>{parent.name} (all)</option>
+                    {categoryDescendants(categories, parent.id).map((child) => (
+                      <option key={child.id} value={child.id}>
+                        {"— ".repeat(categoryDepth(categories, child) - 1)}{child.name}
+                      </option>
+                    ))}
                   </optgroup>
                 ))}
               {categories
@@ -371,9 +371,10 @@ export function DirectoryClient({
                     category.parent_id !== null &&
                     !categories.some((item) => item.id === category.parent_id),
                 )
+                .sort((a, b) => categoryPath(categories, a).localeCompare(categoryPath(categories, b)))
                 .map((category) => (
                   <option key={category.id} value={category.id}>
-                    {category.name}
+                    {categoryPath(categories, category)}
                   </option>
                 ))}
             </select>

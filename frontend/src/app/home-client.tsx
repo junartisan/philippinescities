@@ -21,6 +21,7 @@ import {
   buttonClass,
   SkeletonCard,
 } from "@/components/ui";
+import { categoryDescendants, categoryPath } from "@/lib/category-tree";
 import type { Business, BusinessList, Category, City } from "@/lib/types";
 
 type HomeClientProps = {
@@ -144,7 +145,7 @@ export default function HomePage({
                 .slice(0, 6)
                 .map((parent) => {
                   const accent = accentFor(parent.id);
-                  const children = categories.filter((category) => category.parent_id === parent.id);
+                  const children = categoryDescendants(categories, parent.id);
                   return (
                     <div
                       key={parent.id}
@@ -171,7 +172,7 @@ export default function HomePage({
                               href={`/categories/${child.slug}`}
                               className="inline-flex items-center rounded-full border border-stone-200 bg-stone-50 px-2.5 py-1 text-xs font-medium text-slate-600 transition hover:border-emerald-200 hover:bg-white hover:text-emerald-700"
                             >
-                              {child.name}
+                              {categoryPath(categories, child, " › ").replace(`${parent.name} › `, "")}
                             </Link>
                           ))}
                           {children.length > 5 ? (

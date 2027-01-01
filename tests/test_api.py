@@ -141,19 +141,41 @@ def test_category_hierarchy(client):
         headers=headers,
         json={"name": "Hierarchy Test Nested", "parent_id": child_id},
     )
-    assert nested_response.status_code == 400
-    assert nested_response.json()["detail"] == (
-        "Categories support one level of subcategories only"
+    assert nested_response.status_code == 201, nested_response.text
+    nested_id = nested_response.json()["id"]
+
+    too_deep_response = client.post(
+        "/api/categories",
+        headers=headers,
+        json={"name": "Hierarchy Test Too Deep", "parent_id": nested_id},
+    )
+    assert too_deep_response.status_code == 400
+    assert too_deep_response.json()["detail"] == (
+        "Categories support up to three levels (main, subcategory, sub-subcategory)"
+    )
+
+    cycle_response = client.patch(
+        f"/api/categories/{child_id}",
+        headers=headers,
+        json={"parent_id": nested_id},
+    )
+    assert cycle_response.status_code == 400
+    assert cycle_response.json()["detail"] == (
+        "A category cannot be moved under its own subcategory"
     )
 
     categories = client.get("/api/categories").json()
     parent = next(item for item in categories if item["id"] == parent_id)
     child = next(item for item in categories if item["id"] == child_id)
+    nested = next(item for item in categories if item["id"] == nested_id)
     assert parent["child_count"] == 1
     assert child["parent_id"] == parent_id
+    assert nested["parent_id"] == child_id
+    ids = [item["id"] for item in categories]
+    assert ids.index(parent_id) < ids.index(child_id) < ids.index(nested_id)
 
-    by_slug = client.get("/api/categories/slug/hierarchy-test-child").json()
-    assert by_slug["id"] == child_id
+    by_slug = client.get("/api/categories/slug/hierarchy-test-nested").json()
+    assert by_slug["id"] == nested_id
 
     exported = client.get("/api/categories/export", headers=headers)
     assert exported.status_code == 200, exported.text
@@ -166,8 +188,57 @@ def test_category_hierarchy(client):
     assert exported_child["parent_id"] == str(parent_id)
     assert client.get("/api/categories/export").status_code == 401
 
+    assert client.delete(f"/api/categories/{nested_id}", headers=headers).status_code == 204
     assert client.delete(f"/api/categories/{child_id}", headers=headers).status_code == 204
     assert client.delete(f"/api/categories/{parent_id}", headers=headers).status_code == 204
+
+
+def test_category_three_level_counts_and_filter(client):
+    admin_headers = login(client, "admin@example.com", "adminpassword")
+    register(client, "hierarchy-owner@example.com", "Hierarchy Owner")
+    owner_headers = login(client, "hierarchy-owner@example.com", "password123")
+    city_id = client.get("/api/cities").json()[0]["id"]
+
+    parent_id = client.post(
+        "/api/categories", headers=admin_headers, json={"name": "Rollup Root"}
+    ).json()["id"]
+    child_id = client.post(
+        "/api/categories", headers=admin_headers,
+        json={"name": "Rollup Branch", "parent_id": parent_id},
+    ).json()["id"]
+    grandchild_id = client.post(
+        "/api/categories", headers=admin_headers,
+        json={"name": "Rollup Leaf", "parent_id": child_id},
+    ).json()["id"]
+
+    created = client.post(
+        "/api/businesses",
+        headers=owner_headers,
+        json={
+            "name": "Three Level Test Business",
+            "address": "1 Test Street",
+            "category_id": grandchild_id,
+            "city_id": city_id,
+        },
+    )
+    assert created.status_code == 201, created.text
+    business_id = created.json()["id"]
+    assert client.post(
+        f"/api/admin/businesses/{business_id}/approve", headers=admin_headers
+    ).status_code == 200
+
+    categories = {item["id"]: item for item in client.get("/api/categories").json()}
+    assert categories[grandchild_id]["business_count"] == 1
+    assert categories[child_id]["business_count"] == 1
+    assert categories[parent_id]["business_count"] == 1
+
+    for cid in (parent_id, child_id, grandchild_id):
+        listing = client.get(f"/api/businesses?category_id={cid}").json()
+        assert any(item["id"] == business_id for item in listing["items"])
+
+    assert client.delete(f"/api/businesses/{business_id}", headers=owner_headers).status_code == 204
+    for cid in (grandchild_id, child_id, parent_id):
+        assert client.delete(f"/api/categories/{cid}", headers=admin_headers).status_code == 204
 
 
 def test_city_csv_export(client):

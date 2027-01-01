@@ -66,7 +66,7 @@ from app.schemas import (
     BusinessVerificationSubmit,
 )
 from app.routers.uploads import ALLOWED_IMAGE_TYPES, _detect_image_extension
-from app.utils import unique_slug, validate_business_parent
+from app.utils import unique_slug, validate_business_parent, category_descendant_ids
 
 router = APIRouter(prefix="/businesses", tags=["Businesses"])
 
@@ -439,10 +439,7 @@ def list_businesses(
     if city_id is not None:
         filters.append(Business.city_id == city_id)
     if category_id is not None:
-        category_ids = [category_id]
-        category_ids.extend(
-            db.scalars(select(Category.id).where(Category.parent_id == category_id)).all()
-        )
+        category_ids = [category_id, *category_descendant_ids(db, category_id)]
         matched_business_ids = select(BusinessCategory.business_id).where(
             BusinessCategory.category_id.in_(category_ids)
         )

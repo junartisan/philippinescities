@@ -14,6 +14,14 @@ import {
   selectClass,
   Spinner,
 } from "@/components/ui";
+import {
+  MAX_CATEGORY_DEPTH,
+  categoryDepth,
+  categoryIsDescendant,
+  categoryPath,
+  categorySubtreeHeight,
+  categoryTierLabel,
+} from "@/lib/category-tree";
 import type { Category, City } from "@/lib/types";
 
 type CategoryFormState = {
@@ -249,11 +257,20 @@ export default function AdminTaxonomyPage() {
 
   if (loading) return <PageLoader label="Loading categories and cities…" />;
 
-  const parentOptions = categories.filter(
-    (category) =>
-      category.parent_id === null &&
-      category.id !== editingCategory?.id &&
-      (category.child_count === 0 || category.id === categoryForm.parent_id),
+  const depth = (category: Category) => categoryDepth(categories, category);
+  const path = (category: Category) => categoryPath(categories, category);
+  const parentOptions = categories
+    .filter((category) => {
+      if (editingCategory && categoryIsDescendant(categories, category.id, editingCategory.id)) {
+        return false;
+      }
+      if (depth(category) >= MAX_CATEGORY_DEPTH) return false;
+      if (!editingCategory) return true;
+      return depth(category) + 1 + categorySubtreeHeight(categories, editingCategory.id) <= MAX_CATEGORY_DEPTH;
+    })
+    .sort((a, b) => path(a).localeCompare(path(b)));
+  const orderedCategories = [...categories].sort((a, b) =>
+    path(a).toLowerCase().localeCompare(path(b).toLowerCase()),
   );
 
   return (
@@ -320,7 +337,11 @@ export default function AdminTaxonomyPage() {
                 minLength={2}
               />
             </Field>
-            <Field label="Parent category" htmlFor="category-parent">
+            <Field
+              label="Parent category"
+              htmlFor="category-parent"
+              hint="Organize up to three levels: main category, subcategory, and sub-subcategory. Leave blank to create a main category."
+            >
               <select
                 id="category-parent"
                 className={selectClass}
@@ -334,10 +355,10 @@ export default function AdminTaxonomyPage() {
                   }))
                 }
               >
-                <option value="">Top-level category</option>
+                <option value="">Top-level category (main)</option>
                 {parentOptions.map((parent) => (
                   <option key={parent.id} value={parent.id}>
-                    {parent.name}
+                    {"— ".repeat(depth(parent))}{path(parent)}
                   </option>
                 ))}
               </select>
@@ -398,10 +419,11 @@ export default function AdminTaxonomyPage() {
             </div>
           ) : (
             <ul className="mt-5 divide-y divide-stone-100 border-t border-stone-100">
-              {categories.map((category) => (
+              {orderedCategories.map((category) => (
                 <li
                   key={category.id}
                   className="flex items-center justify-between gap-3 py-3"
+                  style={{ paddingLeft: `${depth(category) * 16}px` }}
                 >
                   <div className="flex min-w-0 items-center gap-3">
                     <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-stone-100 text-slate-600">
@@ -409,13 +431,14 @@ export default function AdminTaxonomyPage() {
                     </span>
                     <div className="min-w-0">
                       <p className="truncate text-sm font-medium text-slate-800">
-                        {category.name}
+                        {path(category)}
                       </p>
                       <p className="truncate text-xs text-slate-400">
-                        {category.parent_id ? "Subcategory · " : ""}/{category.slug}
-                        {category.description
-                          ? ` · ${category.description}`
-                          : ""}
+                        {categoryTierLabel(depth(category))}
+                        {" · "}/{category.slug}
+                        {category.child_count ? ` · ${category.child_count} direct subcategories` : ""}
+                        {category.business_count ? ` · ${category.business_count} businesses` : ""}
+                        {category.description ? ` · ${category.description}` : ""}
                       </p>
                     </div>
                   </div>

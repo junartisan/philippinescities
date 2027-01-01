@@ -26,8 +26,13 @@ export default function CategoriesPage({
       children.push(category);
       byParent.set(category.parent_id, children);
     }
+    for (const children of byParent.values()) {
+      children.sort((a, b) => a.name.localeCompare(b.name));
+    }
     return {
-      parents: categories.filter((category) => category.parent_id === null),
+      parents: categories
+        .filter((category) => category.parent_id === null)
+        .sort((a, b) => a.name.localeCompare(b.name)),
       childrenByParent: byParent,
     };
   }, [categories]);
@@ -113,21 +118,44 @@ export default function CategoriesPage({
                   </p>
 
                   {children.length > 0 ? (
-                    <div className="mt-4 flex flex-wrap gap-1.5 border-t border-stone-100 pt-4">
-                      {children.slice(0, 8).map((child) => (
-                        <Link
-                          key={child.id}
-                          href={`/categories/${child.slug}`}
-                          className="rounded-full bg-stone-100 px-2.5 py-1 text-xs font-medium text-slate-600 transition hover:bg-emerald-50 hover:text-emerald-700"
-                        >
-                          {child.name}
-                        </Link>
-                      ))}
-                      {children.length > 8 ? (
-                        <span className="rounded-full bg-stone-100 px-2.5 py-1 text-xs font-medium text-slate-500">
-                          +{children.length - 8} more
-                        </span>
-                      ) : null}
+                    <div className="mt-4 border-t border-stone-100 pt-4">
+                      <div className="flex flex-wrap gap-1.5">
+                        {children.slice(0, 8).map((child) => (
+                          <Link
+                            key={child.id}
+                            href={`/categories/${child.slug}`}
+                            className="rounded-full bg-stone-100 px-2.5 py-1 text-xs font-medium text-slate-600 transition hover:bg-emerald-50 hover:text-emerald-700"
+                          >
+                            {child.name}
+                          </Link>
+                        ))}
+                        {children.length > 8 ? (
+                          <span className="rounded-full bg-stone-100 px-2.5 py-1 text-xs font-medium text-slate-500">
+                            +{children.length - 8} more
+                          </span>
+                        ) : null}
+                      </div>
+                      {children
+                        .filter((child) => (childrenByParent.get(child.id)?.length ?? 0) > 0)
+                        .slice(0, 3)
+                        .map((child) => (
+                          <div key={child.id} className="mt-2.5 text-xs text-slate-500">
+                            <span className="font-medium text-slate-600">{child.name}:</span>{" "}
+                            {(childrenByParent.get(child.id) ?? [])
+                              .slice(0, 5)
+                              .map((grandchild, index) => (
+                                <span key={grandchild.id}>
+                                  {index > 0 ? " · " : ""}
+                                  <Link
+                                    href={`/categories/${grandchild.slug}`}
+                                    className="hover:text-emerald-700"
+                                  >
+                                    {grandchild.name}
+                                  </Link>
+                                </span>
+                              ))}
+                          </div>
+                        ))}
                     </div>
                   ) : null}
 

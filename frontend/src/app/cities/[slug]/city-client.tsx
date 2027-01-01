@@ -5,6 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ChevronRight, MapPin, Newspaper, Plus, Search, Store } from "lucide-react";
 import { api, errorMessage } from "@/lib/api";
+import { categoryDepth, categoryDescendants, categoryPath } from "@/lib/category-tree";
 import { AdSlot } from "@/components/adsense";
 import { BusinessCard } from "@/components/business-card";
 import { CityPostCard } from "@/components/city-post-card";
@@ -214,16 +215,15 @@ export default function CityDetailPage({
               <option value="">All categories</option>
               {categories
                 .filter((category) => category.parent_id === null)
+                .sort((a, b) => a.name.localeCompare(b.name))
                 .map((parent) => (
                   <optgroup key={parent.id} label={parent.name}>
-                    <option value={parent.id}>{parent.name} - all</option>
-                    {categories
-                      .filter((child) => child.parent_id === parent.id)
-                      .map((child) => (
-                        <option key={child.id} value={child.id}>
-                          {child.name}
-                        </option>
-                      ))}
+                    <option value={parent.id}>{parent.name} (all)</option>
+                    {categoryDescendants(categories, parent.id).map((child) => (
+                      <option key={child.id} value={child.id}>
+                        {"— ".repeat(categoryDepth(categories, child) - 1)}{child.name}
+                      </option>
+                    ))}
                   </optgroup>
                 ))}
               {categories
@@ -232,9 +232,10 @@ export default function CityDetailPage({
                     category.parent_id !== null &&
                     !categories.some((item) => item.id === category.parent_id),
                 )
+                .sort((a, b) => categoryPath(categories, a).localeCompare(categoryPath(categories, b)))
                 .map((category) => (
                   <option key={category.id} value={category.id}>
-                    {category.name}
+                    {categoryPath(categories, category)}
                   </option>
                 ))}
             </select>
@@ -298,9 +299,7 @@ export default function CityDetailPage({
               {categories
                 .filter((category) => category.parent_id === null)
                 .map((parent) => {
-                  const children = categories.filter(
-                    (category) => category.parent_id === parent.id,
-                  );
+                  const children = categoryDescendants(categories, parent.id);
                   return (
                     <div key={parent.id} className="rounded-xl border border-stone-100 bg-stone-50/60 p-4">
                       <Link
@@ -317,7 +316,7 @@ export default function CityDetailPage({
                               href={`/businesses?city_id=${city.id}&category_id=${child.id}`}
                               className="inline-flex items-center rounded-full border border-stone-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-600 transition hover:border-emerald-200 hover:text-emerald-700"
                             >
-                              {child.name}
+                              {categoryPath(categories, child, " › ").replace(`${parent.name} › `, "")}
                             </Link>
                           ))}
                           {children.length > 6 ? (
