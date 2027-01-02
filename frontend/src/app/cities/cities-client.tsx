@@ -10,6 +10,7 @@ import {
   inputClass,
   PageLoader,
 } from "@/components/ui";
+import { cityRegionGroups } from "@/lib/city-tree";
 import type { City } from "@/lib/types";
 
 type CitiesClientProps = {
@@ -32,14 +33,7 @@ export default function CitiesPage({ initialCities }: CitiesClientProps) {
             .includes(term),
         )
       : cities;
-    const map = new Map<string, City[]>();
-    for (const city of filtered) {
-      const region = city.region ?? "Other regions";
-      const list = map.get(region) ?? [];
-      list.push(city);
-      map.set(region, list);
-    }
-    return Array.from(map.entries()).sort(([a], [b]) => a.localeCompare(b));
+    return cityRegionGroups(filtered);
   }, [cities, query]);
 
   return (
@@ -53,7 +47,7 @@ export default function CitiesPage({ initialCities }: CitiesClientProps) {
               </h1>
               <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">
                 Browse businesses by the city they call home. Listings are grouped by
-                region so you can plan around where you are.
+                region, province, and city so you can plan around where you are.
               </p>
             </div>
             <Link
@@ -98,9 +92,9 @@ export default function CitiesPage({ initialCities }: CitiesClientProps) {
           />
         ) : (
           <div className="space-y-8">
-            {groups.map(([region, regionCities]) => (
+            {groups.map((regionGroup) => (
               <div
-                key={region}
+                key={regionGroup.region}
                 className="rounded-2xl border border-stone-200 bg-white p-6 shadow-sm"
               >
                 <div className="flex items-center gap-2">
@@ -108,45 +102,49 @@ export default function CitiesPage({ initialCities }: CitiesClientProps) {
                     <MapPin className="h-4 w-4" />
                   </span>
                   <h2 className="text-base font-semibold text-slate-900">
-                    {region}
+                    {regionGroup.region}
                   </h2>
                   <span className="text-xs text-slate-400">
-                    {regionCities.length} cit
-                    {regionCities.length === 1 ? "y" : "ies"}
+                    {regionGroup.provinces.length} prov
+                    {regionGroup.provinces.length === 1 ? "ince" : "inces"}
                   </span>
                 </div>
-                <div className="mt-4 flex flex-wrap gap-2">
-                  {regionCities.map((city) => (
-                    <div
-                      key={city.id}
-                      className="group rounded-xl border border-stone-200 transition hover:border-emerald-200 hover:bg-emerald-50/50"
-                    >
-                      <Link
-                        href={`/cities/${city.slug}`}
-                        className="block px-4 pt-2.5"
-                      >
-                        <span className="block text-sm font-medium text-slate-700 group-hover:text-emerald-700">
-                          {city.name}
-                        </span>
-                        {city.province ? (
-                          <span className="block text-xs text-slate-400">
-                            {city.province}
-                          </span>
-                        ) : null}
-                      </Link>
-                      <div className="flex items-center justify-between gap-3 px-4 pb-2.5 pt-1">
-                        <Link
-                          href={`/cities/${city.slug}#news`}
-                          className="text-xs font-medium text-emerald-700 hover:text-emerald-800"
-                        >
-                          News &amp; events
-                        </Link>
-                        <Link
-                          href={`/dashboard/listings/new?city_id=${city.id}`}
-                          className="text-xs font-medium text-slate-500 hover:text-emerald-700"
-                        >
-                          Add business
-                        </Link>
+                <div className="mt-5 space-y-5">
+                  {regionGroup.provinces.map((provinceGroup) => (
+                    <div key={`${regionGroup.region}-${provinceGroup.province}`}>
+                      <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                        {provinceGroup.province}
+                      </h3>
+                      <div className="flex flex-wrap gap-2">
+                        {provinceGroup.items.map((city) => (
+                          <div
+                            key={city.id}
+                            className="group rounded-xl border border-stone-200 transition hover:border-emerald-200 hover:bg-emerald-50/50"
+                          >
+                            <Link
+                              href={`/cities/${city.slug}`}
+                              className="block px-4 pt-2.5"
+                            >
+                              <span className="block text-sm font-medium text-slate-700 group-hover:text-emerald-700">
+                                {city.name}
+                              </span>
+                            </Link>
+                            <div className="flex items-center justify-between gap-3 px-4 pb-2.5 pt-1">
+                              <Link
+                                href={`/cities/${city.slug}#news`}
+                                className="text-xs font-medium text-emerald-700 hover:text-emerald-800"
+                              >
+                                News &amp; events
+                              </Link>
+                              <Link
+                                href={`/dashboard/listings/new?city_id=${city.id}`}
+                                className="text-xs font-medium text-slate-500 hover:text-emerald-700"
+                              >
+                                Add business
+                              </Link>
+                            </div>
+                          </div>
+                        ))}
                       </div>
                     </div>
                   ))}

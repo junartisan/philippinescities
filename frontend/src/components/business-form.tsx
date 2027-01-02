@@ -14,6 +14,8 @@ import {
 } from "lucide-react";
 import { api, errorMessage } from "@/lib/api";
 import { categoryDepth, categoryDescendants, categoryPath } from "@/lib/category-tree";
+import { cityLabel } from "@/lib/city-tree";
+import { CitySelectOptions } from "@/components/city-select-options";
 import type {
   Business,
   BusinessBrief,
@@ -685,10 +687,13 @@ export function BusinessForm({ business, adminMode = false }: { business?: Busin
                 <Field label="City or municipality" htmlFor="city_id">
                   <select id="city_id" className={selectClass} value={form.city_id} onChange={(event) => update("city_id", event.target.value)} disabled={optionsLoading} required>
                     <option value="">{optionsLoading ? "Loading cities…" : "Select a city"}</option>
-                    {cities.map((city) => (
-                      <option key={city.id} value={city.id}>{city.name}{city.province ? `, ${city.province}` : ""}</option>
-                    ))}
+                    <CitySelectOptions cities={cities} />
                   </select>
+                </Field>
+              ) : null}
+              {can("address") ? (
+                <Field label="Region" htmlFor="region" hint="Filled automatically from the selected city.">
+                  <input id="region" className={inputClass} value={selectedCity?.region ?? (form.city_id ? "No region recorded" : "")} placeholder="Select a city first" readOnly />
                 </Field>
               ) : null}
               {can("address") ? (
@@ -819,7 +824,7 @@ export function BusinessForm({ business, adminMode = false }: { business?: Busin
             <BusinessLogo name={form.name || "Business"} seed={business?.id ?? 0} logoUrl={form.logo_url || null} />
             <div className="min-w-0">
               <p className="truncate text-sm font-semibold text-slate-900">{form.name.trim() || "Business name"}</p>
-              <p className="mt-1 text-xs text-slate-500">{selectedCategory?.name || "Category"} · {selectedCity ? `${selectedCity.name}${selectedCity.province ? `, ${selectedCity.province}` : ""}` : "City"}</p>
+              <p className="mt-1 text-xs text-slate-500">{selectedCategory?.name || "Category"} · {selectedCity ? cityLabel(selectedCity, true) : "City"}</p>
             </div>
           </div>
           <p className="mt-4 text-sm text-slate-600">{form.description.trim() || "A clear description helps customers understand what you offer."}</p>

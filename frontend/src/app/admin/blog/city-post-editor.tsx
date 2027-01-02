@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { CitySelectOptions } from "@/components/city-select-options";
 import { useState, type FormEvent } from "react";
 import { ExternalLink, Save, X } from "lucide-react";
 import { api, errorMessage } from "@/lib/api";
@@ -195,12 +196,7 @@ export function CityPostEditor({
             onChange={(event) => update("city_id", event.target.value)}
           >
             <option value="">All Philippines</option>
-            {cities.map((city) => (
-              <option key={city.id} value={city.id}>
-                {city.name}
-                {city.province ? `, ${city.province}` : ""}
-              </option>
-            ))}
+            <CitySelectOptions cities={cities} />
           </select>
         </Field>
         <Field label="Post type" htmlFor="city-post-type">

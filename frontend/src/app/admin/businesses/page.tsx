@@ -20,6 +20,7 @@ import { api, errorMessage } from "@/lib/api";
 import { useAuth } from "@/components/auth-provider";
 import { hasRole } from "@/lib/roles";
 import { categoryDepth, categoryDescendants, categoryPath } from "@/lib/category-tree";
+import { CitySelectOptions } from "@/components/city-select-options";
 import {
   Alert,
   Badge,
@@ -78,27 +79,6 @@ export default function AdminBusinessesPage() {
   const orphanCategories = categories
     .filter((category) => category.parent_id !== null && !categories.some((item) => item.id === category.parent_id))
     .sort((a, b) => categoryLabel(a).localeCompare(categoryLabel(b)));
-
-  const cityLabel = (city: Pick<City, "name" | "province">) =>
-    city.province ? `${city.name}, ${city.province}` : city.name;
-  const cityGroups = Array.from(
-    cities.reduce((map, city) => {
-      const key = (city.province || "Other locations").trim() || "Other locations";
-      const list = map.get(key) ?? [];
-      list.push(city);
-      map.set(key, list);
-      return map;
-    }, new Map<string, City[]>()),
-  )
-    .map(([province, items]) => ({
-      province,
-      items: [...items].sort((a, b) => a.name.localeCompare(b.name)),
-    }))
-    .sort((a, b) => {
-      if (a.province === "Other locations") return 1;
-      if (b.province === "Other locations") return -1;
-      return a.province.localeCompare(b.province);
-    });
 
   useEffect(() => {
     let active = true;
@@ -271,24 +251,7 @@ export default function AdminBusinessesPage() {
           }}
         >
           <option value="">All cities</option>
-          {cityGroups.length > 1
-            ? cityGroups.map((group) => (
-                <optgroup key={group.province} label={group.province}>
-                  {group.items.map((city) => (
-                    <option key={city.id} value={city.id}>
-                      {city.name}
-                    </option>
-                  ))}
-                </optgroup>
-              ))
-            : cities
-                .slice()
-                .sort((a, b) => cityLabel(a).localeCompare(cityLabel(b)))
-                .map((city) => (
-                  <option key={city.id} value={city.id}>
-                    {cityLabel(city)}
-                  </option>
-                ))}
+          <CitySelectOptions cities={cities} />
         </select>
         <div className="relative flex-1">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { CitySelectOptions } from "@/components/city-select-options";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import {
@@ -329,12 +330,7 @@ export default function AdminBlogPage() {
             }}
           >
             <option value="">All cities</option>
-            {cities.map((city) => (
-              <option key={city.id} value={city.id}>
-                {city.name}
-                {city.province ? `, ${city.province}` : ""}
-              </option>
-            ))}
+              <CitySelectOptions cities={cities} />
           </select>
           <select
             aria-label="Filter by blog category"

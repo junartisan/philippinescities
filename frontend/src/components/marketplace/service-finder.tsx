@@ -75,11 +75,32 @@ export function ServiceFinder() {
             disabled={loading}
           >
             <option value="">Select a city</option>
-            {cities.map((item) => (
-              <option key={item.psgc_code} value={item.slug}>
-                {[item.name, item.province].filter(Boolean).join(", ")}
-              </option>
-            ))}
+            {(() => {
+              const sorted = [...cities].sort((a, b) => {
+                const r = (a.region ?? "Other regions").localeCompare(b.region ?? "Other regions");
+                if (r !== 0) return r;
+                const p = (a.province ?? "Other locations").localeCompare(b.province ?? "Other locations");
+                if (p !== 0) return p;
+                return a.name.localeCompare(b.name);
+              });
+              const hasGroups = sorted.some((c) => c.region || c.province);
+              if (!hasGroups) return sorted.map((item) => <option key={item.psgc_code} value={item.slug}>{item.name}</option>);
+              const groups = new Map<string, Map<string, typeof sorted>>();
+              for (const item of sorted) {
+                const region = item.region?.trim() || "Other regions";
+                const province = item.province?.trim() || "Other locations";
+                const provinces = groups.get(region) ?? new Map();
+                provinces.set(province, [...(provinces.get(province) ?? []), item]);
+                groups.set(region, provinces);
+              }
+              return Array.from(groups.entries()).map(([region, provinces]) =>
+                Array.from(provinces.entries()).map(([province, items]) => (
+                  <optgroup key={`${region}-${province}`} label={region === "Other regions" ? province : `${region} — ${province}`}>
+                    {items.map((item) => <option key={item.psgc_code} value={item.slug}>{item.name}</option>)}
+                  </optgroup>
+                )),
+              );
+            })()}
           </select>
         </div>
         <div>

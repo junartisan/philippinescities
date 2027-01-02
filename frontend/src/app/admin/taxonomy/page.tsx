@@ -22,6 +22,7 @@ import {
   categorySubtreeHeight,
   categoryTierLabel,
 } from "@/lib/category-tree";
+import { cityLabel, cityRegionGroups } from "@/lib/city-tree";
 import type { Category, City } from "@/lib/types";
 
 type CategoryFormState = {
@@ -255,6 +256,14 @@ export default function AdminTaxonomyPage() {
     setError("");
   }
 
+  const regionGroups = cityRegionGroups(cities);
+  const sortedRegions = Array.from(
+    new Set(cities.map((city) => (city.region ?? "").trim()).filter(Boolean)),
+  ).sort((a, b) => a.localeCompare(b));
+  const sortedProvinces = Array.from(
+    new Set(cities.map((city) => (city.province ?? "").trim()).filter(Boolean)),
+  ).sort((a, b) => a.localeCompare(b));
+
   if (loading) return <PageLoader label="Loading categories and cities…" />;
 
   const depth = (category: Category) => categoryDepth(categories, category);
@@ -483,7 +492,7 @@ export default function AdminTaxonomyPage() {
               </span>
               <div>
                 <h3 className="text-sm font-semibold text-slate-900">Cities</h3>
-                <p className="text-xs text-slate-500">{cities.length} cities</p>
+                <p className="text-xs text-slate-500">Organized by region, province, and city · {cities.length} cities</p>
               </div>
             </div>
             <button
@@ -520,25 +529,11 @@ export default function AdminTaxonomyPage() {
               />
             </Field>
             <div className="grid gap-3 sm:grid-cols-2">
-              <Field label="Province" htmlFor="city-province">
-                <input
-                  id="city-province"
-                  className={inputClass}
-                  value={cityForm.province}
-                  onChange={(event) =>
-                    setCityForm((previous) => ({
-                      ...previous,
-                      province: event.target.value,
-                    }))
-                  }
-                  placeholder="Optional"
-                  maxLength={120}
-                />
-              </Field>
-              <Field label="Region" htmlFor="city-region">
+              <Field label="Region" htmlFor="city-region" hint="Level 1 — e.g. Central Visayas">
                 <input
                   id="city-region"
                   className={inputClass}
+                  list="taxonomy-regions"
                   value={cityForm.region}
                   onChange={(event) =>
                     setCityForm((previous) => ({
@@ -549,6 +544,32 @@ export default function AdminTaxonomyPage() {
                   placeholder="Optional"
                   maxLength={120}
                 />
+                <datalist id="taxonomy-regions">
+                  {sortedRegions.map((region) => (
+                    <option key={region} value={region} />
+                  ))}
+                </datalist>
+              </Field>
+              <Field label="Province" htmlFor="city-province" hint="Level 2 — e.g. Cebu">
+                <input
+                  id="city-province"
+                  className={inputClass}
+                  list="taxonomy-provinces"
+                  value={cityForm.province}
+                  onChange={(event) =>
+                    setCityForm((previous) => ({
+                      ...previous,
+                      province: event.target.value,
+                    }))
+                  }
+                  placeholder="Optional"
+                  maxLength={120}
+                />
+                <datalist id="taxonomy-provinces">
+                  {sortedProvinces.map((province) => (
+                    <option key={province} value={province} />
+                  ))}
+                </datalist>
               </Field>
             </div>
             <div className="flex gap-2">
@@ -591,51 +612,66 @@ export default function AdminTaxonomyPage() {
               />
             </div>
           ) : (
-            <ul className="mt-5 divide-y divide-stone-100 border-t border-stone-100">
-              {cities.map((city) => (
-                <li
-                  key={city.id}
-                  className="flex items-center justify-between gap-3 py-3"
-                >
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-medium text-slate-800">
-                      {city.name}
-                    </p>
-                    <p className="truncate text-xs text-slate-400">
-                      {[city.province, city.region].filter(Boolean).join(" · ") ||
-                        "No province or region"}
-                    </p>
+            <div className="mt-5 border-t border-stone-100">
+              {regionGroups.map((regionGroup) => (
+                <div key={regionGroup.region}>
+                  <div className="bg-stone-50 px-3 py-2 text-xs font-semibold uppercase tracking-wide text-slate-600">
+                    {regionGroup.region}
                   </div>
-                  <div className="flex shrink-0 items-center gap-1">
-                    <button
-                      type="button"
-                      onClick={() => editCity(city)}
-                      aria-label={`Edit ${city.name}`}
-                      className={buttonClass("ghost", "sm")}
-                    >
-                      <Pencil className="h-3.5 w-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => removeCity(city)}
-                      disabled={busy === `city-${city.id}`}
-                      aria-label={`Delete ${city.name}`}
-                      className={buttonClass(
-                        "ghost",
-                        "sm",
-                        "text-rose-600 hover:bg-rose-50 hover:text-rose-700",
-                      )}
-                    >
-                      {busy === `city-${city.id}` ? (
-                        <Spinner className="h-3.5 w-3.5" />
-                      ) : (
-                        <Trash2 className="h-3.5 w-3.5" />
-                      )}
-                    </button>
-                  </div>
-                </li>
+                  {regionGroup.provinces.map((provinceGroup) => (
+                    <div key={`${regionGroup.region}-${provinceGroup.province}`}>
+                      <div className="px-6 py-1.5 text-xs font-medium text-slate-500">
+                        {provinceGroup.province}
+                      </div>
+                      <ul className="divide-y divide-stone-100">
+                        {provinceGroup.items.map((city) => (
+                          <li
+                            key={city.id}
+                            className="flex items-center justify-between gap-3 py-3 pl-9"
+                          >
+                            <div className="min-w-0">
+                              <p className="truncate text-sm font-medium text-slate-800">
+                                {city.name}
+                              </p>
+                              <p className="truncate text-xs text-slate-400">
+                                {cityLabel(city, true)} · /{city.slug}
+                              </p>
+                            </div>
+                            <div className="flex shrink-0 items-center gap-1">
+                              <button
+                                type="button"
+                                onClick={() => editCity(city)}
+                                aria-label={`Edit ${city.name}`}
+                                className={buttonClass("ghost", "sm")}
+                              >
+                                <Pencil className="h-3.5 w-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => removeCity(city)}
+                                disabled={busy === `city-${city.id}`}
+                                aria-label={`Delete ${city.name}`}
+                                className={buttonClass(
+                                  "ghost",
+                                  "sm",
+                                  "text-rose-600 hover:bg-rose-50 hover:text-rose-700",
+                                )}
+                              >
+                                {busy === `city-${city.id}` ? (
+                                  <Spinner className="h-3.5 w-3.5" />
+                                ) : (
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                )}
+                              </button>
+                            </div>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ))}
+                </div>
               ))}
-            </ul>
+            </div>
           )}
         </section>
 

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { CitySelectOptions } from "@/components/city-select-options";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useSearchParams } from "next/navigation";
 import { MapPin, Newspaper, PenLine, RotateCcw, Search } from "lucide-react";
@@ -218,12 +219,7 @@ export function BlogClient({
               }
             >
               <option value="">All cities</option>
-              {cities.map((city) => (
-                <option key={city.id} value={city.id}>
-                  {city.name}
-                  {city.province ? `, ${city.province}` : ""}
-                </option>
-              ))}
+              <CitySelectOptions cities={cities} />
             </select>
             <select
               aria-label="Filter by blog category"

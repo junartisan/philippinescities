@@ -22,7 +22,7 @@ def list_cities(
     search: str | None = Query(default=None, max_length=120),
     db: Session = Depends(get_db),
 ):
-    stmt = select(City).order_by(City.name)
+    stmt = select(City).order_by(City.region, City.province, City.name)
     if province:
         stmt = stmt.where(func.lower(City.province) == province.strip().lower())
     if region:

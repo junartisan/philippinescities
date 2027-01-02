@@ -13,6 +13,7 @@ import { useSearchParams } from "next/navigation";
 import { ChevronRight, RotateCcw, Search, Store } from "lucide-react";
 import { api, errorMessage } from "@/lib/api";
 import { categoryDepth, categoryDescendants, categoryPath } from "@/lib/category-tree";
+import { CitySelectOptions } from "@/components/city-select-options";
 import { AdSlot } from "@/components/adsense";
 import { BusinessCard } from "@/components/business-card";
 import {
@@ -391,12 +392,7 @@ export function DirectoryClient({
               }
             >
               <option value="">All cities</option>
-              {cities.map((city) => (
-                <option key={city.id} value={city.id}>
-                  {city.name}
-                  {city.province ? `, ${city.province}` : ""}
-                </option>
-              ))}
+              <CitySelectOptions cities={cities} />
             </select>
             <button type="submit" className={buttonClass("primary")}>
               Search

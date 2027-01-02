@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
+import { CitySelectOptions } from "@/components/city-select-options";
 import { Download, Upload } from "lucide-react";
 import { API_URL, api, errorMessage, getToken } from "@/lib/api";
 import { RequireAuth } from "@/components/guards";
@@ -290,12 +291,7 @@ export default function AdminBusinessCsvPage() {
                     className={cn(selectClass, "mt-1")}
                   >
                     <option value="">Select a city</option>
-                    {cities.map((city) => (
-                      <option key={city.id} value={String(city.id)}>
-                        {city.name}
-                        {city.province ? `, ${city.province}` : ""}
-                      </option>
-                    ))}
+                    <CitySelectOptions cities={cities} />
                   </select>
                 </div>
                 <button

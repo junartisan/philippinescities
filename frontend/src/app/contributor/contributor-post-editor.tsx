@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { CitySelectOptions } from "@/components/city-select-options";
 import { Save, Send, X } from "lucide-react";
 import { api, errorMessage } from "@/lib/api";
 import {
@@ -185,12 +186,7 @@ export function ContributorPostEditor({
             onChange={(event) => update("city_id", event.target.value)}
           >
             <option value="">All Philippines</option>
-            {cities.map((city) => (
-              <option key={city.id} value={city.id}>
-                {city.name}
-                {city.province ? `, ${city.province}` : ""}
-              </option>
-            ))}
+            <CitySelectOptions cities={cities} />
           </select>
         </Field>
         <Field label="Post type" htmlFor="contributor-type">
