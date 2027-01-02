@@ -10,6 +10,7 @@ import {
   inputClass,
   PageLoader,
 } from "@/components/ui";
+import { PhilippinesMapMotion } from "@/components/philippines-map-motion";
 import { cityRegionGroups } from "@/lib/city-tree";
 import type { City } from "@/lib/types";
 
@@ -38,14 +39,22 @@ export default function CitiesPage({ initialCities }: CitiesClientProps) {
 
   return (
     <div>
-      <section className="border-b border-stone-200 bg-white">
-        <div className="mx-auto max-w-6xl px-4 py-12">
+      <section className="relative isolate overflow-hidden border-b border-stone-200 bg-white">
+        <div className="pointer-events-none absolute right-0 top-1/2 hidden h-[24rem] w-[22rem] -translate-y-1/2 xl:right-8 xl:block">
+          <div className="h-full w-full overflow-hidden rounded-3xl bg-gradient-to-br from-emerald-950 via-emerald-900 to-teal-900 shadow-lg">
+            <PhilippinesMapMotion className="h-full w-full" />
+          </div>
+        </div>
+        <div className="relative mx-auto max-w-6xl px-4 py-12 xl:pr-[24rem]">
           <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
-            <div>
-              <h1 className="text-3xl font-semibold tracking-tight text-slate-900 sm:text-4xl">
+            <div className="max-w-2xl">
+              <p className="text-xs font-semibold uppercase tracking-wider text-emerald-700">
+                Philippine business directory
+              </p>
+              <h1 className="mt-2 text-3xl font-semibold tracking-tight text-slate-900 sm:text-4xl">
                 Cities
               </h1>
-              <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">
+              <p className="mt-2 text-sm leading-6 text-slate-500">
                 Browse businesses by the city they call home. Listings are grouped by
                 region, province, and city so you can plan around where you are.
               </p>
