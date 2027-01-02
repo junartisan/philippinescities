@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/components/auth-provider";
 import { AdSlot } from "@/components/adsense";
+import { PhilippinesMapMotion } from "@/components/philippines-map-motion";
 import { CategoryIcon } from "@/components/category-icon";
 import { BusinessCard } from "@/components/business-card";
 import {
@@ -61,6 +62,9 @@ export default function HomePage({
       >
         <div className="absolute inset-0 bg-gradient-to-r from-emerald-950/90 via-emerald-950/45 to-transparent" />
         <div className="absolute inset-0 bg-gradient-to-t from-emerald-950/70 via-transparent to-emerald-950/20" />
+        <div className="pointer-events-none absolute right-0 top-1/2 hidden h-[34rem] w-[30rem] -translate-y-1/2 opacity-90 lg:block xl:right-8">
+          <PhilippinesMapMotion className="h-full w-full drop-shadow-[0_0_40px_rgba(94,234,212,0.25)]" />
+        </div>
         <div className="relative mx-auto flex min-h-[30rem] max-w-6xl items-center px-4 py-20 sm:py-24">
           <div className="w-full">
             <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3.5 py-1.5 text-xs font-medium text-emerald-50 backdrop-blur">
