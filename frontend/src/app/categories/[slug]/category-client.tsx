@@ -264,7 +264,7 @@ export default function CategoryDetailPage({
         )}
 
         <div className="mt-10">
-          <AdSlot slot={process.env.NEXT_PUBLIC_ADSENSE_SLOT_DIRECTORY} />
+          <AdSlot slot={process.env.NEXT_PUBLIC_ADSENSE_SLOT_DIRECTORY} kind="header" />
         </div>
 
         {error ? (

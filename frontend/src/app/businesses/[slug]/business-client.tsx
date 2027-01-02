@@ -722,6 +722,7 @@ export default function BusinessDetailPage({
 
           <AdSlot
             slot={process.env.NEXT_PUBLIC_ADSENSE_SLOT_BUSINESS_DETAIL}
+            kind="sidebar"
             format="rectangle"
             minHeight={250}
           />

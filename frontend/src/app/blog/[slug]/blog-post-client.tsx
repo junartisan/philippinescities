@@ -442,6 +442,7 @@ export default function CityPostDetailPage({
 
           <AdSlot
             slot={process.env.NEXT_PUBLIC_ADSENSE_SLOT_BLOG_DETAIL}
+            kind="sidebar"
             format="rectangle"
             minHeight={250}
           />

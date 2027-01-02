@@ -222,6 +222,7 @@ export function ArticlesClient({ initialArticleList }: ArticlesClientProps) {
           <div className="mt-8">
             <AdSlot
               slot={process.env.NEXT_PUBLIC_ADSENSE_SLOT_ARTICLE_LIST}
+              kind="header"
               minHeight={140}
             />
           </div>

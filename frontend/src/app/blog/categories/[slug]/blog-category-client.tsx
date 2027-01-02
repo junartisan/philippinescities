@@ -130,7 +130,7 @@ export default function BlogCategoryDetailPage({
         )}
 
         <div className="mt-10">
-          <AdSlot slot={process.env.NEXT_PUBLIC_ADSENSE_SLOT_BLOG_LIST} />
+          <AdSlot slot={process.env.NEXT_PUBLIC_ADSENSE_SLOT_BLOG_LIST} kind="header" />
         </div>
 
         {error ? (

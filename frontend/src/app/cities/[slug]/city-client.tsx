@@ -367,7 +367,7 @@ export default function CityDetailPage({
       </section>
 
       <section className="mx-auto max-w-6xl px-4 pb-4">
-        <AdSlot slot={process.env.NEXT_PUBLIC_ADSENSE_SLOT_DIRECTORY} />
+        <AdSlot slot={process.env.NEXT_PUBLIC_ADSENSE_SLOT_DIRECTORY} kind="header" />
       </section>
 
       <section id="news" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-10">

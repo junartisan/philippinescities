@@ -255,6 +255,7 @@ export default function HomePage({
       <section className="mx-auto max-w-6xl px-4 pb-2">
         <AdSlot
           slot={process.env.NEXT_PUBLIC_ADSENSE_SLOT_HOME}
+          kind="header"
           minHeight={140}
         />
       </section>

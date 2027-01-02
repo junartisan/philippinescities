@@ -1329,8 +1329,13 @@ class AdminStats(StrictModel):
 
 class SiteSettingOut(StrictModel):
     google_analytics_id: str | None = None
+    google_adsense_enabled: bool | None = None
     google_adsense_client: str | None = None
     google_adsense_slot: str | None = None
+    google_adsense_header_slot: str | None = None
+    google_adsense_in_article_slot: str | None = None
+    google_adsense_sidebar_slot: str | None = None
+    google_adsense_auto_ads: bool | None = None
     site_logo_url: str | None = None
     site_favicon_url: str | None = None
     landing_banner_url: str | None = None
@@ -1338,8 +1343,13 @@ class SiteSettingOut(StrictModel):
 
 class SiteSettingUpdate(StrictModel):
     google_analytics_id: str | None = Field(default=None, max_length=100)
+    google_adsense_enabled: bool | None = None
     google_adsense_client: str | None = Field(default=None, max_length=100)
     google_adsense_slot: str | None = Field(default=None, max_length=100)
+    google_adsense_header_slot: str | None = Field(default=None, max_length=100)
+    google_adsense_in_article_slot: str | None = Field(default=None, max_length=100)
+    google_adsense_sidebar_slot: str | None = Field(default=None, max_length=100)
+    google_adsense_auto_ads: bool | None = None
     site_logo_url: str | None = Field(default=None, max_length=500)
     site_favicon_url: str | None = Field(default=None, max_length=500)
     landing_banner_url: str | None = Field(default=None, max_length=500)
@@ -1348,6 +1358,9 @@ class SiteSettingUpdate(StrictModel):
         "google_analytics_id",
         "google_adsense_client",
         "google_adsense_slot",
+        "google_adsense_header_slot",
+        "google_adsense_in_article_slot",
+        "google_adsense_sidebar_slot",
     )
     @classmethod
     def _clean_optional(cls, value: str | None) -> str | None:

@@ -112,8 +112,13 @@ router = APIRouter(prefix="/admin", tags=["Admin"])
 
 SITE_SETTING_KEYS = {
     "google_analytics_id",
+    "google_adsense_enabled",
     "google_adsense_client",
     "google_adsense_slot",
+    "google_adsense_header_slot",
+    "google_adsense_in_article_slot",
+    "google_adsense_sidebar_slot",
+    "google_adsense_auto_ads",
     "site_logo_url",
     "site_favicon_url",
     "landing_banner_url",
@@ -132,12 +137,33 @@ def _site_settings_map(db: Session) -> dict[str, str | None]:
     return {key: data.get(key) for key in SITE_SETTING_KEYS}
 
 
+def _coerce_bool(value: str | None) -> bool | None:
+    if value is None:
+        return None
+    normalized = value.strip().lower()
+    if normalized in {"1", "true", "yes", "on"}:
+        return True
+    if normalized in {"0", "false", "no", "off"}:
+        return False
+    return None
+
+
+def _site_settings_response(db: Session) -> AdminSiteSettingOut:
+    data = _site_settings_map(db)
+    data["google_adsense_enabled"] = _coerce_bool(data.get("google_adsense_enabled"))
+    data["google_adsense_auto_ads"] = _coerce_bool(data.get("google_adsense_auto_ads"))
+    data["social_login_enabled"] = _coerce_bool(data.get("social_login_enabled"))
+    data["google_login_enabled"] = _coerce_bool(data.get("google_login_enabled"))
+    data["facebook_login_enabled"] = _coerce_bool(data.get("facebook_login_enabled"))
+    return AdminSiteSettingOut(**data)
+
+
 @router.get("/settings", response_model=AdminSiteSettingOut)
 def get_site_settings(
     _: User = Depends(get_current_admin),
     db: Session = Depends(get_db),
 ):
-    return AdminSiteSettingOut(**_site_settings_map(db))
+    return _site_settings_response(db)
 
 
 @router.patch("/settings", response_model=AdminSiteSettingOut)
@@ -163,7 +189,7 @@ def update_site_settings(
             setting.value = value
             db.add(setting)
     db.commit()
-    return AdminSiteSettingOut(**_site_settings_map(db))
+    return _site_settings_response(db)
 
 PLAN_DEFAULTS = [
     {"key": "basic", "name": "Basic", "max_categories": 1, "interval": "monthly", "amount_php": 0},

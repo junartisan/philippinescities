@@ -304,8 +304,13 @@ export interface AdminStats {
 
 export interface SiteSettings {
   google_analytics_id: string | null;
+  google_adsense_enabled: boolean | null;
   google_adsense_client: string | null;
   google_adsense_slot: string | null;
+  google_adsense_header_slot: string | null;
+  google_adsense_in_article_slot: string | null;
+  google_adsense_sidebar_slot: string | null;
+  google_adsense_auto_ads: boolean | null;
   site_logo_url: string | null;
   site_favicon_url: string | null;
   landing_banner_url: string | null;

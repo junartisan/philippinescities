@@ -16,10 +16,11 @@ import { cn } from "@/lib/utils";
 import type { AdminSiteSettings, FeaturedPlan, SubscriptionPlan } from "@/lib/types";
 import { AdminPaymentsClient } from "../payments/payments-client";
 
-type Tab = "integrations" | "facebook" | "branding" | "banner" | "payments" | "plans";
+type Tab = "analytics" | "adsense" | "facebook" | "branding" | "banner" | "payments" | "plans";
 
 const tabs: Array<{ value: Tab; label: string }> = [
-  { value: "integrations", label: "Google Analytics & Ads" },
+  { value: "analytics", label: "Google Analytics" },
+  { value: "adsense", label: "Google AdSense" },
   { value: "facebook", label: "Social login" },
   { value: "branding", label: "Logo & favicon" },
   { value: "banner", label: "Landing banner" },
@@ -27,24 +28,33 @@ const tabs: Array<{ value: Tab; label: string }> = [
   { value: "plans", label: "Subscription plans" },
 ];
 
-export function AdminSettingsClient({ initialTab = "integrations" }: { initialTab?: Tab }) {
+export function AdminSettingsClient({ initialTab = "analytics" }: { initialTab?: Tab }) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const tabParam = searchParams.get("tab");
   const tab: Tab =
+    tabParam === "analytics" ||
+    tabParam === "adsense" ||
     tabParam === "branding" ||
     tabParam === "banner" ||
     tabParam === "payments" ||
     tabParam === "plans" ||
     tabParam === "facebook"
       ? tabParam
-      : initialTab;
+      : tabParam === "integrations"
+        ? "analytics"
+        : initialTab;
 
   const [form, setForm] = useState({
     google_analytics_id: "",
+    google_adsense_enabled: true,
     google_adsense_client: "",
     google_adsense_slot: "",
+    google_adsense_header_slot: "",
+    google_adsense_in_article_slot: "",
+    google_adsense_sidebar_slot: "",
+    google_adsense_auto_ads: false,
     site_logo_url: "",
     site_favicon_url: "",
     landing_banner_url: "",
@@ -76,8 +86,13 @@ export function AdminSettingsClient({ initialTab = "integrations" }: { initialTa
         if (!active) return;
         setForm({
           google_analytics_id: data.google_analytics_id ?? "",
+          google_adsense_enabled: data.google_adsense_enabled ?? true,
           google_adsense_client: data.google_adsense_client ?? "",
           google_adsense_slot: data.google_adsense_slot ?? "",
+          google_adsense_header_slot: data.google_adsense_header_slot ?? "",
+          google_adsense_in_article_slot: data.google_adsense_in_article_slot ?? "",
+          google_adsense_sidebar_slot: data.google_adsense_sidebar_slot ?? "",
+          google_adsense_auto_ads: data.google_adsense_auto_ads ?? false,
           site_logo_url: data.site_logo_url ?? "",
           site_favicon_url: data.site_favicon_url ?? "",
           landing_banner_url: data.landing_banner_url ?? "",
@@ -156,8 +171,13 @@ export function AdminSettingsClient({ initialTab = "integrations" }: { initialTa
         method: "PATCH",
         body: {
           google_analytics_id: form.google_analytics_id.trim() || null,
+          google_adsense_enabled: form.google_adsense_enabled,
           google_adsense_client: form.google_adsense_client.trim() || null,
           google_adsense_slot: form.google_adsense_slot.trim() || null,
+          google_adsense_header_slot: form.google_adsense_header_slot.trim() || null,
+          google_adsense_in_article_slot: form.google_adsense_in_article_slot.trim() || null,
+          google_adsense_sidebar_slot: form.google_adsense_sidebar_slot.trim() || null,
+          google_adsense_auto_ads: form.google_adsense_auto_ads,
           site_logo_url: form.site_logo_url.trim() || null,
           site_favicon_url: form.site_favicon_url.trim() || null,
           landing_banner_url: form.landing_banner_url.trim() || null,
@@ -171,8 +191,13 @@ export function AdminSettingsClient({ initialTab = "integrations" }: { initialTa
       });
       setForm({
         google_analytics_id: saved.google_analytics_id ?? "",
+        google_adsense_enabled: saved.google_adsense_enabled ?? true,
         google_adsense_client: saved.google_adsense_client ?? "",
         google_adsense_slot: saved.google_adsense_slot ?? "",
+        google_adsense_header_slot: saved.google_adsense_header_slot ?? "",
+        google_adsense_in_article_slot: saved.google_adsense_in_article_slot ?? "",
+        google_adsense_sidebar_slot: saved.google_adsense_sidebar_slot ?? "",
+        google_adsense_auto_ads: saved.google_adsense_auto_ads ?? false,
         site_logo_url: saved.site_logo_url ?? "",
         site_favicon_url: saved.site_favicon_url ?? "",
         landing_banner_url: saved.landing_banner_url ?? "",
@@ -602,12 +627,19 @@ export function AdminSettingsClient({ initialTab = "integrations" }: { initialTa
                 </p>
               </div>
             </form>
-          ) : (
+          ) : tab === "analytics" ? (
             <form
               onSubmit={submit}
               className="space-y-5 rounded-2xl border border-stone-200 bg-white p-6 shadow-sm"
             >
-              <Field label="Google Analytics Measurement ID" htmlFor="google_analytics_id" hint="Example: G-XXXXXXXXXX">
+              <div>
+                <h3 className="text-base font-semibold text-slate-900">Google Analytics</h3>
+                <p className="mt-1 text-sm text-slate-500">
+                  Track visits with Google Analytics. Leave the measurement ID blank to disable it.
+                </p>
+              </div>
+
+              <Field label="Measurement ID" htmlFor="google_analytics_id" hint="Example: G-XXXXXXXXXX">
                 <input
                   id="google_analytics_id"
                   className={inputClass}
@@ -622,7 +654,47 @@ export function AdminSettingsClient({ initialTab = "integrations" }: { initialTa
                 />
               </Field>
 
-              <Field label="Google AdSense client ID" htmlFor="google_adsense_client" hint="Example: ca-pub-1234567890123456">
+              <div className="flex items-center gap-3">
+                <button type="submit" className={buttonClass("primary")} disabled={saving}>
+                  {saving ? <Spinner className="h-4 w-4" /> : null}
+                  Save Analytics settings
+                </button>
+                <p className="text-xs text-slate-500">Changes apply on the next page load.</p>
+              </div>
+            </form>
+          ) : (
+            <form
+              onSubmit={submit}
+              className="space-y-5 rounded-2xl border border-stone-200 bg-white p-6 shadow-sm"
+            >
+              <div>
+                <h3 className="text-base font-semibold text-slate-900">Google AdSense</h3>
+                <p className="mt-1 text-sm text-slate-500">
+                  Control AdSense loading and ad placements separately from Analytics.
+                </p>
+              </div>
+
+              <label className="flex items-start gap-3 rounded-xl border border-stone-200 bg-stone-50/70 p-4">
+                <input
+                  type="checkbox"
+                  checked={form.google_adsense_enabled}
+                  onChange={(event) =>
+                    setForm((current) => ({
+                      ...current,
+                      google_adsense_enabled: event.target.checked,
+                    }))
+                  }
+                  className="mt-1 h-4 w-4 rounded border-stone-300 text-emerald-600 focus:ring-emerald-500"
+                />
+                <span>
+                  <span className="block text-sm font-medium text-slate-900">Enable Google AdSense</span>
+                  <span className="mt-1 block text-sm text-slate-500">
+                    Turn ads off everywhere without deleting your IDs and slot settings.
+                  </span>
+                </span>
+              </label>
+
+              <Field label="AdSense client ID" htmlFor="google_adsense_client" hint="Publisher ID from AdSense, e.g. ca-pub-1234567890123456">
                 <input
                   id="google_adsense_client"
                   className={inputClass}
@@ -637,25 +709,93 @@ export function AdminSettingsClient({ initialTab = "integrations" }: { initialTa
                 />
               </Field>
 
-              <Field label="Default AdSense slot ID" htmlFor="google_adsense_slot" hint="Used when a page slot is not configured.">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field label="Default slot ID" htmlFor="google_adsense_slot" hint="Fallback slot used when a placement-specific slot is empty.">
+                  <input
+                    id="google_adsense_slot"
+                    className={inputClass}
+                    value={form.google_adsense_slot}
+                    onChange={(event) =>
+                      setForm((current) => ({
+                        ...current,
+                        google_adsense_slot: event.target.value,
+                      }))
+                    }
+                    placeholder="1234567890"
+                  />
+                </Field>
+                <Field label="Header / banner slot ID" htmlFor="google_adsense_header_slot" hint="Used for top/header placements. Falls back to default slot.">
+                  <input
+                    id="google_adsense_header_slot"
+                    className={inputClass}
+                    value={form.google_adsense_header_slot}
+                    onChange={(event) =>
+                      setForm((current) => ({
+                        ...current,
+                        google_adsense_header_slot: event.target.value,
+                      }))
+                    }
+                    placeholder="1234567890"
+                  />
+                </Field>
+                <Field label="In-article slot ID" htmlFor="google_adsense_in_article_slot" hint="Used for in-content placements. Falls back to default slot.">
+                  <input
+                    id="google_adsense_in_article_slot"
+                    className={inputClass}
+                    value={form.google_adsense_in_article_slot}
+                    onChange={(event) =>
+                      setForm((current) => ({
+                        ...current,
+                        google_adsense_in_article_slot: event.target.value,
+                      }))
+                    }
+                    placeholder="1234567890"
+                  />
+                </Field>
+                <Field label="Sidebar slot ID" htmlFor="google_adsense_sidebar_slot" hint="Used for sidebar placements. Falls back to default slot.">
+                  <input
+                    id="google_adsense_sidebar_slot"
+                    className={inputClass}
+                    value={form.google_adsense_sidebar_slot}
+                    onChange={(event) =>
+                      setForm((current) => ({
+                        ...current,
+                        google_adsense_sidebar_slot: event.target.value,
+                      }))
+                    }
+                    placeholder="1234567890"
+                  />
+                </Field>
+              </div>
+
+              <label className="flex items-start gap-3 rounded-xl border border-stone-200 bg-stone-50/70 p-4">
                 <input
-                  id="google_adsense_slot"
-                  className={inputClass}
-                  value={form.google_adsense_slot}
+                  type="checkbox"
+                  checked={form.google_adsense_auto_ads}
                   onChange={(event) =>
                     setForm((current) => ({
                       ...current,
-                      google_adsense_slot: event.target.value,
+                      google_adsense_auto_ads: event.target.checked,
                     }))
                   }
-                  placeholder="1234567890"
+                  className="mt-1 h-4 w-4 rounded border-stone-300 text-emerald-600 focus:ring-emerald-500"
                 />
-              </Field>
+                <span>
+                  <span className="block text-sm font-medium text-slate-900">Enable Auto ads</span>
+                  <span className="mt-1 block text-sm text-slate-500">
+                    Also lets Google place Auto ads. Manual ad slots still render where configured.
+                  </span>
+                </span>
+              </label>
+
+              <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-800">
+                AdSense also requires <code className="font-mono">/ads.txt</code> to contain your publisher line (already deployed) and site approval in your AdSense account.
+              </p>
 
               <div className="flex items-center gap-3">
                 <button type="submit" className={buttonClass("primary")} disabled={saving}>
                   {saving ? <Spinner className="h-4 w-4" /> : null}
-                  Save settings
+                  Save AdSense settings
                 </button>
                 <p className="text-xs text-slate-500">Changes apply on the next page load.</p>
               </div>
