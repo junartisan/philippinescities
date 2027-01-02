@@ -961,9 +961,11 @@ async def import_businesses_csv(
     updated = 0
     try:
         for business, payload, desired_slug, desired_status, is_create in actions:
+            payload_data = payload.model_dump(exclude_unset=not is_create)
+            payload_data.pop("category_ids", None)
             if is_create:
                 business = Business(
-                    **payload.model_dump(),
+                    **payload_data,
                     owner_id=None,
                     created_by_id=admin.id,
                     status=desired_status or BusinessStatus.approved,
@@ -971,7 +973,7 @@ async def import_businesses_csv(
                 created += 1
             else:
                 assert business is not None
-                for field, value in payload.model_dump(exclude_unset=True).items():
+                for field, value in payload_data.items():
                     setattr(business, field, value)
                 updated += 1
             if desired_slug:
