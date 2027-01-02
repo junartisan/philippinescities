@@ -100,6 +100,13 @@ export interface City {
   updated_at: string;
 }
 
+export interface CityMapLink {
+  id: number;
+  name: string;
+  slug: string;
+  business_count: number;
+}
+
 export interface BusinessBrief {
   id: number;
   name: string;

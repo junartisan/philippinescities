@@ -201,6 +201,25 @@ body {
   animation: ph-city-in 0.8s ease-out both;
 }
 
+.ph-dot-muted {
+  opacity: 0.55;
+}
+
+.ph-dot-link {
+  cursor: pointer;
+}
+
+.ph-dot-link:hover circle:last-of-type,
+.ph-dot-link:focus-visible circle:last-of-type {
+  fill: #ffffff;
+  stroke: #fbbf24;
+  stroke-width: 2;
+}
+
+.ph-dot-link:focus-visible {
+  outline: none;
+}
+
 .ph-wave {
   animation: ph-wave-drift 5s ease-in-out infinite;
 }

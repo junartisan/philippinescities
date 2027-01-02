@@ -23,11 +23,12 @@ import {
   SkeletonCard,
 } from "@/components/ui";
 import { categoryDescendants, categoryPath } from "@/lib/category-tree";
-import type { Business, BusinessList, Category, City } from "@/lib/types";
+import type { Business, BusinessList, Category, City, CityMapLink } from "@/lib/types";
 
 type HomeClientProps = {
   initialCategories: Category[];
   initialCities: City[];
+  mapLinks: CityMapLink[];
   initialBusinessList: BusinessList;
   bannerUrl?: string | null;
 };
@@ -35,6 +36,7 @@ type HomeClientProps = {
 export default function HomePage({
   initialCategories,
   initialCities,
+  mapLinks,
   initialBusinessList,
   bannerUrl,
 }: HomeClientProps) {
@@ -62,8 +64,11 @@ export default function HomePage({
       >
         <div className="absolute inset-0 bg-gradient-to-r from-emerald-950/90 via-emerald-950/45 to-transparent" />
         <div className="absolute inset-0 bg-gradient-to-t from-emerald-950/70 via-transparent to-emerald-950/20" />
-        <div className="pointer-events-none absolute right-0 top-1/2 hidden h-[34rem] w-[30rem] -translate-y-1/2 opacity-90 lg:block xl:right-8">
-          <PhilippinesMapMotion className="h-full w-full drop-shadow-[0_0_40px_rgba(94,234,212,0.25)]" />
+        <div className="absolute right-0 top-1/2 hidden h-[34rem] w-[30rem] -translate-y-1/2 opacity-90 lg:block xl:right-8">
+          <PhilippinesMapMotion
+            links={mapLinks}
+            className="h-full w-full drop-shadow-[0_0_40px_rgba(94,234,212,0.25)]"
+          />
         </div>
         <div className="relative mx-auto flex min-h-[30rem] max-w-6xl items-center px-4 py-20 sm:py-24">
           <div className="w-full">

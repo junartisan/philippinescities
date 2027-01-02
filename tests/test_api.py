@@ -255,6 +255,14 @@ def test_city_csv_export(client):
     assert client.get("/api/cities/export").status_code == 401
 
 
+def test_city_map_links(client):
+    links = client.get("/api/cities/map-links").json()
+    listing = client.get("/api/businesses?page=1&page_size=100").json()
+    approved_ids = {item["city_id"] for item in listing["items"]}
+    assert {item["id"] for item in links} == approved_ids
+    assert all(item["business_count"] > 0 and item["slug"] for item in links)
+
+
 def test_seed_directory_does_not_restore_deleted_defaults(client):
     headers = login(client, "admin@example.com", "adminpassword")
     target = client.get("/api/categories/slug/tents-retailers").json()

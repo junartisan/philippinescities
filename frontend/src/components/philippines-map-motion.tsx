@@ -1,6 +1,24 @@
 "use client";
 
 import { useId } from "react";
+import type { CityMapLink } from "@/lib/types";
+
+const NAME_ALIASES: Record<string, string> = {
+  bantangas: "batangas",
+  calamban: "calamba",
+  damaguete: "dumaguete",
+  tacuron: "tacurong",
+};
+
+function normalizeCityName(value: string): string {
+  const key = value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/\bcity\b/g, "")
+    .replace(/[^a-z0-9]/g, "");
+  return NAME_ALIASES[key] ?? key;
+}
 
 const ISLAND_PATHS = {
   "luzon": "M194.0 88.6 C197.6 87.9 211.3 93.0 218.0 92.8 C224.7 92.6 244.0 86.9 250.0 87.2 C256.0 87.5 266.6 92.4 268.0 95.6 C269.4 98.8 261.3 109.3 262.0 113.8 C262.7 118.3 272.8 128.7 274.0 133.4 C275.2 138.1 273.2 148.6 272.0 153.0 C270.8 157.4 266.6 166.4 264.0 169.8 C261.4 173.2 252.4 178.1 250.0 181.0 C247.6 183.9 242.8 190.6 244.0 193.6 C245.2 196.6 255.4 203.3 260.0 206.2 C264.6 209.1 278.9 214.0 282.0 217.4 C285.1 220.8 287.9 232.9 286.0 234.2 C284.1 235.5 269.6 230.4 266.0 228.6 C262.4 226.8 261.3 219.3 256.0 218.8 C250.7 218.3 228.0 224.7 222.0 224.4 C216.0 224.1 208.2 218.7 206.0 216.0 C203.8 213.3 206.4 205.2 204.0 202.0 C201.6 198.8 189.6 192.9 186.0 189.4 C182.4 185.9 175.2 176.3 174.0 172.6 C172.8 168.9 174.1 161.3 176.0 158.6 C177.9 155.9 187.4 152.2 190.0 150.2 C192.6 148.2 197.8 144.7 198.0 141.8 C198.2 138.9 192.5 130.1 192.0 126.4 C191.5 122.7 194.5 114.4 194.0 111.0 C193.5 107.6 188.0 101.1 188.0 98.4 C188.0 95.7 190.4 89.3 194.0 88.6 Z",
@@ -351,14 +369,20 @@ const CITY_DOTS = [
   },
   {
     "name": "Mandaue",
-    "x": 338.0,
-    "y": 318.8,
+    "x": 335.6,
+    "y": 317.2,
     "major": false
   },
   {
     "name": "Lapu-Lapu",
     "x": 338.0,
     "y": 319.3,
+    "major": false
+  },
+  {
+    "name": "Talisay",
+    "x": 333.6,
+    "y": 321.0,
     "major": false
   },
   {
@@ -408,17 +432,27 @@ const ROUTES = [
   "M404.4 410.0 Q333.0 386.7 263.2 414.2"
 ];
 
-export function PhilippinesMapMotion({ className }: { className?: string }) {
+export function PhilippinesMapMotion({
+  links = [],
+  className,
+}: {
+  links?: CityMapLink[];
+  className?: string;
+}) {
   const uid = useId().replace(/:/g, "");
   const glow = `ph-glow-${uid}`;
   const land = `ph-land-${uid}`;
+  const linksByName = new Map<string, CityMapLink>();
+  for (const link of links) {
+    linksByName.set(normalizeCityName(link.name), link);
+  }
 
   return (
     <svg
       viewBox="0 0 460 500"
       fill="none"
-      role="img"
-      aria-label="Animated map of the Philippines archipelago"
+      role="group"
+      aria-label="Animated map of the Philippines archipelago with links to cities that have business listings"
       className={className}
     >
       <defs>
@@ -470,13 +504,31 @@ export function PhilippinesMapMotion({ className }: { className?: string }) {
         ))}
       </g>
 
-      {CITY_DOTS.map((city, index) => (
-        <g
-          key={city.name}
-          className="ph-city"
-          style={{ animationDelay: `${0.65 + index * 0.025}s` }}
-        >
-          {city.major ? (
+      {CITY_DOTS.map((city, index) => {
+        const link = linksByName.get(normalizeCityName(city.name));
+        const delay = `${0.65 + index * 0.025}s`;
+        const pulseDelay = `${(index % 6) * 0.4}s`;
+        if (!link) {
+          return (
+            <g
+              key={city.name}
+              className="ph-city ph-dot-muted"
+              style={{ animationDelay: delay }}
+            >
+              <circle cx={city.x} cy={city.y} r={city.major ? 2.4 : 1.5} fill="#a7f3d0" stroke="#34d399" strokeWidth="0.6" />
+            </g>
+          );
+        }
+        const label = `${link.name} — ${link.business_count} business listing${link.business_count === 1 ? "" : "s"}`;
+        return (
+          <a
+            key={city.name}
+            href={`/cities/${link.slug}`}
+            aria-label={label}
+            className="ph-dot-link"
+          >
+            <title>{label}</title>
+            <circle cx={city.x} cy={city.y} r="11" fill="transparent" />
             <circle
               cx={city.x}
               cy={city.y}
@@ -484,19 +536,21 @@ export function PhilippinesMapMotion({ className }: { className?: string }) {
               fill="#fbbf24"
               opacity="0.4"
               className="ph-pin-pulse"
-              style={{ animationDelay: `${(index % 6) * 0.4}s` }}
+              style={{ animationDelay: pulseDelay }}
             />
-          ) : null}
-          <circle
-            cx={city.x}
-            cy={city.y}
-            r={city.major ? 3.2 : 1.7}
-            fill={city.major ? "#fef3c7" : "#a7f3d0"}
-            stroke={city.major ? "#f59e0b" : "#34d399"}
-            strokeWidth={city.major ? 1.3 : 0.7}
-          />
-        </g>
-      ))}
+            <circle
+              cx={city.x}
+              cy={city.y}
+              r="3.6"
+              fill="#fef3c7"
+              stroke="#f59e0b"
+              strokeWidth="1.4"
+              className="ph-city"
+              style={{ animationDelay: delay }}
+            />
+          </a>
+        );
+      })}
     </svg>
   );
 }

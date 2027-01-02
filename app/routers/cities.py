@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.deps import get_current_admin
-from app.models import Business, City, CityPost, User
+from app.models import Business, BusinessStatus, City, CityPost, User
 from app.schemas import CityCreate, CityOut, CityUpdate
 from app.utils import unique_slug
 
@@ -34,6 +34,31 @@ def list_cities(
 
 def _slug_key(value: str) -> str:
     return re.sub(r"[^a-z0-9]", "", value.lower())
+
+
+@router.get("/map-links")
+def city_map_links(db: Session = Depends(get_db)):
+    counts = dict(
+        db.execute(
+            select(Business.city_id, func.count(Business.id))
+            .where(Business.status == BusinessStatus.approved)
+            .group_by(Business.city_id)
+        ).all()
+    )
+    if not counts:
+        return []
+    cities = db.scalars(
+        select(City).where(City.id.in_(counts)).order_by(City.name)
+    ).all()
+    return [
+        {
+            "id": city.id,
+            "name": city.name,
+            "slug": city.slug,
+            "business_count": counts[city.id],
+        }
+        for city in cities
+    ]
 
 
 @router.get("/export")
