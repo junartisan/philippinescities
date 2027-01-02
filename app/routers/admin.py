@@ -440,7 +440,7 @@ def _resolve_csv_reference(db: Session, model, values: dict[str, str], prefix: s
 
 
 def _business_csv_content(db: Session, city_id: int | None = None) -> tuple[bytes, str]:
-    stmt = business_query().order_by(Business.id)
+    stmt = business_query()
     filename = "businesses.csv"
     if city_id is not None:
         city = db.get(City, city_id)
@@ -448,6 +448,9 @@ def _business_csv_content(db: Session, city_id: int | None = None) -> tuple[byte
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="City not found")
         stmt = stmt.where(Business.city_id == city_id)
         filename = f"businesses-{city.slug}.csv"
+        stmt = stmt.order_by(Business.name, Business.id)
+    else:
+        stmt = stmt.outerjoin(Business.city).order_by(City.name, Business.name, Business.id)
     rows = db.execute(stmt).unique().all()
     parent_slugs = dict(db.execute(select(Business.id, Business.slug)).all())
     parent_names = dict(db.execute(select(Business.id, Business.name)).all())
@@ -852,10 +855,6 @@ async def import_businesses_csv(
         row_city_id, error = _resolve_csv_reference(db, City, values, "city", "city")
         if error:
             row_errors.append(error)
-        elif row_city_id is None and selected_city is None and (
-            business is None or city_headers & present
-        ):
-            row_errors.append("City is required")
         elif (
             row_city_id is not None
             and selected_city is not None
@@ -864,9 +863,9 @@ async def import_businesses_csv(
             row_errors.append(
                 f"City does not match selected city: {selected_city.name}"
             )
-        city_id = row_city_id if row_city_id is not None else (
-            selected_city.id if selected_city is not None else None
-        )
+        city_id = selected_city.id if selected_city is not None else row_city_id
+        if city_id is None and (business is None or city_headers & present or selected_city is not None):
+            row_errors.append("City is required")
 
         parent_id, error = _resolve_csv_reference(
             db, Business, values, "parent", "parent"

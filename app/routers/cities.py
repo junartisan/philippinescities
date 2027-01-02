@@ -41,10 +41,17 @@ def export_cities_csv(
     _: User = Depends(get_current_admin),
     db: Session = Depends(get_db),
 ):
-    cities = db.scalars(select(City).order_by(City.name)).all()
+    cities = db.scalars(select(City).order_by(City.region, City.province, City.name)).all()
+    business_counts = dict(
+        db.execute(select(Business.city_id, func.count(Business.id)).group_by(Business.city_id)).all()
+    )
+    post_counts = dict(
+        db.execute(select(CityPost.city_id, func.count(CityPost.id)).group_by(CityPost.city_id)).all()
+    )
     output = io.StringIO()
     writer = csv.DictWriter(
-        output, fieldnames=["id", "name", "slug", "province", "region"]
+        output,
+        fieldnames=["id", "name", "slug", "region", "province", "business_count", "blog_post_count"],
     )
     writer.writeheader()
     for city in cities:
@@ -53,8 +60,10 @@ def export_cities_csv(
                 "id": city.id,
                 "name": city.name,
                 "slug": city.slug,
-                "province": city.province or "",
                 "region": city.region or "",
+                "province": city.province or "",
+                "business_count": business_counts.get(city.id, 0),
+                "blog_post_count": post_counts.get(city.id, 0),
             }
         )
     return Response(
