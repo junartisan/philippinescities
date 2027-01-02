@@ -4,7 +4,6 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Plus, Shapes } from "lucide-react";
 import { CategoryIcon } from "@/components/category-icon";
-import { PhilippinesMapMotion } from "@/components/philippines-map-motion";
 import { accentFor, Alert, Badge, buttonClass, EmptyState, SkeletonCard } from "@/components/ui";
 import type { Category } from "@/lib/types";
 
@@ -40,15 +39,10 @@ export default function CategoriesPage({
 
   return (
     <div>
-      <section className="relative isolate overflow-hidden border-b border-stone-200 bg-white">
-        <div className="pointer-events-none absolute right-0 top-1/2 hidden h-[24rem] w-[22rem] -translate-y-1/2 xl:right-8 xl:block">
-          <div className="h-full w-full overflow-hidden rounded-3xl bg-gradient-to-br from-emerald-950 via-emerald-900 to-teal-900 shadow-lg">
-            <PhilippinesMapMotion className="h-full w-full" />
-          </div>
-        </div>
-        <div className="relative mx-auto max-w-6xl px-4 py-12 xl:pr-[24rem]">
+      <section className="border-b border-stone-200 bg-white">
+        <div className="mx-auto max-w-6xl px-4 py-12">
           <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
-            <div className="max-w-2xl">
+            <div>
               <p className="text-xs font-semibold uppercase tracking-wider text-emerald-700">
                 Business directory
               </p>
