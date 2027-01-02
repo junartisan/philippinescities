@@ -110,6 +110,12 @@ const CITY_DOTS = [
     "major": true
   },
   {
+    "name": "Taguig",
+    "x": 223.2,
+    "y": 202.0,
+    "major": false
+  },
+  {
     "name": "Balanga",
     "x": 201.6,
     "y": 197.0,
